@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'fr.antoninpamart.kadens'
+version = '1.0.0'
+
+android {
+  namespace "fr.antoninpamart.kadens.garminlink"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Le SDK Connect IQ pour Android (Maven Central). Il ne parle pas lui-même
+  // en Bluetooth : il passe par l'appli Garmin Connect, qui tient la montre.
+  // Son propre manifeste déclare déjà le `<queries>` sur Garmin Connect
+  // qu'Android 11+ exige pour la voir : rien à ajouter par un plugin.
+  implementation 'com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar'
+}
