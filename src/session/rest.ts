@@ -55,6 +55,14 @@
  * `modules/rest-countdown`). Elle disparaît d'elle-même à l'échéance, où
  * l'avertissement « Repos terminé » prend le relais, et au retour dans l'app,
  * où la barre reprend la main. Les deux ne se montrent jamais en même temps.
+ *
+ * ## Une seule alerte dans le volet, et jamais après coup
+ *
+ * « Repos terminé » ne vaut que jusqu'à ce qu'on revienne à la séance. Elle se
+ * retire donc au retour dans l'app, au départ du repos suivant et à l'arrêt du
+ * repos. Et comme la boucle JS peut manquer ces moments (app tuée), toutes
+ * portent le **même identifiant** : Android remplace alors l'ancienne au lieu
+ * d'en empiler une par série.
  */
 
 import * as Notifications from 'expo-notifications';
@@ -112,6 +120,9 @@ const CHANNEL_COUNTDOWN = 'rest-countdown';
 
 /** Ce qui distingue une notification de repos des autres. Il n'y en a pas d'autres, pour l'instant. */
 const REST_NOTIFICATION_KIND = 'rest';
+
+/** L'identifiant de toutes les fins de repos : la nouvelle remplace la précédente. */
+const REST_NOTIFICATION_ID = 'rest-over';
 
 /** Le repos en cours, tel que l'écran le peint. */
 export interface RestState {
@@ -236,6 +247,8 @@ export function startRest(seconds: number, exerciseName: string | null = null): 
   });
 
   startTicking();
+  // La fin du repos précédent n'annonce plus rien, même app hors de l'écran.
+  void dismissRestNotification();
   armRestNotification();
 
   return true;
@@ -286,10 +299,8 @@ export function adjustRest(deltaSeconds: number): boolean {
 export function stopRest(): void {
   stopTicking();
   disarmRestNotification();
-  // Périme une programmation en vol : sans ça, un « Passer » pendant
-  // `scheduleNotificationAsync` laissait sonner la fin d'un repos abandonné.
-  epoch++;
   void cancelRestNotification();
+  void dismissRestNotification();
   hideRestCountdown();
   publish(null);
 }
@@ -401,16 +412,33 @@ function buzz(): void {
 
 // --- La notification ---------------------------------------------------------
 
-let notificationId: string | null = null;
 /**
- * Le numéro de la programmation en cours.
+ * Le numéro de la demande en cours : programmer ou annuler périme la précédente.
  *
- * `scheduleNotificationAsync` rend son identifiant **après coup** : un repos
- * ajusté ou passé pendant ce délai laisserait une notification que plus rien ne
- * référence, donc impossible à annuler. Chaque programmation prend un numéro ; à
- * la résolution, un numéro périmé annule immédiatement ce qu'il vient de créer.
+ * Une programmation attend (la permission, le pont natif) et le repos peut être
+ * ajusté ou passé entre-temps. Périmée, elle s'arrête avant de programmer.
  */
 let epoch = 0;
+
+/**
+ * Programmations et annulations passent **une par une**, dans l'ordre demandé.
+ *
+ * Elles visent toutes le même identifiant : deux opérations croisées, et
+ * l'annulation de l'ancienne échéance emporterait la nouvelle. En file, la
+ * dernière demande a toujours le dernier mot.
+ */
+let queue: Promise<void> = Promise.resolve();
+
+function enqueue(operation: () => Promise<void>): Promise<void> {
+  // Une notification qu'on ne peut ni programmer ni annuler ne doit pas faire
+  // échouer un repos, ni bloquer la file : le décompte à l'écran est la
+  // fonction, l'avertissement est le confort.
+  queue = queue.then(operation).catch(() => {});
+
+  return queue;
+}
+
+let appReturn: NativeEventSubscription | null = null;
 let permissionAsked = false;
 
 /**
@@ -445,9 +473,10 @@ export function setRestUpNext(label: string | null): void {
 /**
  * Prépare les notifications de repos. À appeler **une fois**, au démarrage.
  *
- * Trois choses, dans cet ordre : le gestionnaire global qui tait la bannière
- * quand l'app est au premier plan, les deux canaux Android, et la purge de ce qui
- * resterait programmé. Cette purge est ce qui rend « le repos ne se persiste pas »
+ * Quatre choses, dans cet ordre : le gestionnaire global qui tait la bannière
+ * quand l'app est au premier plan, l'écoute du retour dans l'app qui retire
+ * l'alerte affichée, les canaux Android, et la purge de ce qui resterait
+ * programmé ou affiché. Cette purge est ce qui rend « le repos ne se persiste pas »
  * cohérent : l'app relancée n'a plus de décompte à l'écran, une notification qui
  * sonnerait quand même annoncerait la fin de quelque chose d'invisible.
  */
@@ -467,6 +496,15 @@ export async function initRestNotifications(): Promise<void> {
         shouldSetBadge: false,
       };
     },
+  });
+
+  // Distincte de l'écoute du tick, qui s'arrête avec le repos : l'alerte, elle,
+  // n'existe qu'une fois le repos fini.
+  appReturn?.remove();
+  appReturn = AppState.addEventListener('change', (next) => {
+    if (next === 'active') {
+      void dismissRestNotification();
+    }
   });
 
   if (Platform.OS === 'android') {
@@ -500,9 +538,11 @@ export async function initRestNotifications(): Promise<void> {
   // en mémoire à annuler, et l'app ne programme rien d'autre que des fins de
   // repos (le décompte du volet n'est pas programmé, il est posté, et vient
   // d'être retiré). Le jour où elle en programmera, ce balai devra se
-  // restreindre.
+  // restreindre. Les alertes déjà affichées partent aussi, y compris celles
+  // d'une version qui leur donnait un identifiant chacune.
   try {
     await Notifications.cancelAllScheduledNotificationsAsync();
+    await Notifications.dismissAllNotificationsAsync();
   } catch {
     // Rien à purger, ou permission refusée : dans les deux cas il n'y a rien à
     // faire, et le démarrage de l'app ne doit pas s'arrêter là-dessus.
@@ -528,9 +568,9 @@ let armed: ReturnType<typeof setTimeout> | null = null;
 /**
  * Demande que l'avertissement soit (re)programmé sur l'échéance **courante**.
  *
- * Ne lit ni durée ni libellé : il lit `state.endsAt` et `upNext` au moment de
- * tirer, ce qui est la seule façon d'être juste après une attente. Une échéance déjà passée, ou un
- * repos terminé entre-temps, ne programme rien.
+ * Ne prend ni durée ni libellé : `state.endsAt` et `upNext` se lisent au moment
+ * de programmer, ce qui est la seule façon d'être juste après une attente. Une
+ * échéance déjà passée, ou un repos terminé entre-temps, ne programme rien.
  */
 function armRestNotification(): void {
   disarmRestNotification();
@@ -538,11 +578,7 @@ function armRestNotification(): void {
   armed = setTimeout(() => {
     armed = null;
 
-    const remaining = state === null ? 0 : remainingOf(state.endsAt);
-
-    if (remaining > 0) {
-      void scheduleRestNotification(remaining, upNext);
-    }
+    void scheduleRestNotification();
   }, NOTIFICATION_DEBOUNCE_MS);
 }
 
@@ -570,58 +606,64 @@ function disarmRestNotification(): void {
  * d'office : c'est `USE_EXACT_ALARM` (`app.json`) qui l'est, et que le Play Store
  * réserve aux minuteurs — ce qu'est ce repos, et l'app n'y est pas distribuée.
  */
-async function scheduleRestNotification(seconds: number, next: string | null): Promise<void> {
+function scheduleRestNotification(): Promise<void> {
   const mine = ++epoch;
 
-  await cancelRestNotification();
+  return enqueue(async () => {
+    if (mine !== epoch) {
+      return;
+    }
 
-  if (!(await allowedToNotify())) {
-    return;
-  }
+    // L'ancienne échéance tombe d'abord : si la nouvelle ne peut pas se
+    // programmer, mieux vaut se taire que sonner à la mauvaise heure. Un échec
+    // ici n'empêche rien : programmer sous le même identifiant remplace.
+    await Notifications.cancelScheduledNotificationAsync(REST_NOTIFICATION_ID).catch(() => {});
 
-  const vibrate = getPreferences().vibrate;
+    if (!(await allowedToNotify()) || mine !== epoch) {
+      return;
+    }
 
-  try {
-    const id = await Notifications.scheduleNotificationAsync({
+    const seconds = state === null ? 0 : remainingOf(state.endsAt);
+
+    if (seconds <= 0) {
+      return;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      identifier: REST_NOTIFICATION_ID,
       content: {
         title: 'Repos terminé',
-        body: next ? `À suivre : ${next}` : 'Plus rien à cocher, la séance peut se clôturer.',
+        body: upNext ? `À suivre : ${upNext}` : 'Plus rien à cocher, la séance peut se clôturer.',
         data: { kind: REST_NOTIFICATION_KIND },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds,
-        channelId: vibrate ? CHANNEL_VIBRATE : CHANNEL_SILENT,
+        channelId: getPreferences().vibrate ? CHANNEL_VIBRATE : CHANNEL_SILENT,
       },
     });
-
-    if (mine === epoch) {
-      notificationId = id;
-    } else {
-      // Le repos a changé pendant la programmation : ce qui vient d'être créé est
-      // déjà périmé.
-      await Notifications.cancelScheduledNotificationAsync(id);
-    }
-  } catch {
-    // Une notification qu'on ne peut pas programmer ne doit pas faire échouer un
-    // repos : le décompte à l'écran est la fonction, l'avertissement est le
-    // confort.
-  }
+  });
 }
 
-async function cancelRestNotification(): Promise<void> {
-  const id = notificationId;
+/** Annule l'avertissement **à venir**, programmation en vol comprise. */
+function cancelRestNotification(): Promise<void> {
+  epoch++;
 
-  notificationId = null;
+  return enqueue(() => Notifications.cancelScheduledNotificationAsync(REST_NOTIFICATION_ID));
+}
 
-  if (id === null) {
-    return;
-  }
-
+/**
+ * Retire l'alerte **déjà affichée**. Sans effet s'il n'y en a pas.
+ *
+ * Annuler ne suffit pas : `cancelScheduledNotificationAsync` ne connaît que ce
+ * qui n'a pas encore sonné. Hors de la file, parce que ça ne touche pas à ce qui
+ * est programmé.
+ */
+async function dismissRestNotification(): Promise<void> {
   try {
-    await Notifications.cancelScheduledNotificationAsync(id);
+    await Notifications.dismissNotificationAsync(REST_NOTIFICATION_ID);
   } catch {
-    // Déjà tirée, déjà annulée : dans les deux cas il n'y a rien à faire.
+    // Rien à retirer : il n'y a rien à faire.
   }
 }
 
@@ -635,7 +677,7 @@ async function cancelRestNotification(): Promise<void> {
  * seule, elle se retire dans les réglages du système — donc en quittant l'app.
  *
  * Le cas du retrait en cours de route n'est pas oublié, il est **absorbé** :
- * `scheduleNotificationAsync` échouera, et son `catch` dit déjà quoi faire —
+ * `scheduleNotificationAsync` échouera, et `enqueue` dit déjà quoi faire —
  * l'avertissement est le confort, le décompte à l'écran est la fonction. Seul le
  * verdict **positif** se met en cache : un refus doit rester interrogeable, sans
  * quoi accorder la permission depuis les réglages système ne servirait à rien

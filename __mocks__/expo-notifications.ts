@@ -7,7 +7,7 @@
  * `@/session` en hérite, puisque `close.ts` tire `rest.ts`.
  *
  * Le double est donc là pour rendre le module **importable**, pas pour vérifier
- * quoi que ce soit. La notification de fin de repos n'entre en base nulle part
+ * quoi que ce soit (`rest.test.ts` l'espionne pour vérifier ce qu'on lui demande). La notification de fin de repos n'entre en base nulle part
  * (KL-31 : le repos ne fait pas partie du réalisé) et n'a rien à dire au serveur
  * — ce qu'elle a d'observable est un canal Android et une vibration, qui se
  * vérifient sur un téléphone, pas ici. La surface reprise est exactement celle
@@ -15,7 +15,9 @@
  * comportement qu'on ne tient pas.
  */
 
-export const AndroidImportance = { HIGH: 4 } as const;
+export const AndroidImportance = { DEFAULT: 3, HIGH: 4 } as const;
+
+export const AndroidNotificationVisibility = { PUBLIC: 1 } as const;
 
 export const SchedulableTriggerInputTypes = { TIME_INTERVAL: 'timeInterval' } as const;
 
@@ -34,6 +36,10 @@ export async function scheduleNotificationAsync(): Promise<string> {
 export async function cancelScheduledNotificationAsync(): Promise<void> {}
 
 export async function cancelAllScheduledNotificationsAsync(): Promise<void> {}
+
+export async function dismissNotificationAsync(): Promise<void> {}
+
+export async function dismissAllNotificationsAsync(): Promise<void> {}
 
 export async function getPermissionsAsync(): Promise<{ granted: boolean; canAskAgain: boolean }> {
   return { granted: true, canAskAgain: true };

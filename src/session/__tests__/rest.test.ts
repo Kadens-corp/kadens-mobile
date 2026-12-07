@@ -7,12 +7,19 @@
  * ici : le décompte n'est montré **que** hors de l'app et **que** pendant un
  * repos qui court — jamais en même temps que la barre, jamais pour un repos
  * fini.
+ *
+ * Puis l'alerte de fin : une seule dans le volet, retirée dès qu'elle n'a plus
+ * rien à annoncer (#15). `expo-notifications` est remplacé par un petit système
+ * en mémoire, assez lent pour que deux demandes puissent se croiser.
  */
 
+import * as Notifications from 'expo-notifications';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { resetDatabase } from '@/test/database';
+
 import { hideRestCountdown, showRestCountdown } from '../countdown';
-import { setRestUpNext, startRest, stopRest } from '../rest';
+import { adjustRest, initRestNotifications, setRestUpNext, startRest, stopRest } from '../rest';
 
 jest.mock('../countdown', () => ({
   showRestCountdown: jest.fn(() => true),
@@ -101,5 +108,104 @@ describe('le décompte hors de l’app', () => {
 
     expect(show).not.toHaveBeenCalled();
     expect(hide).toHaveBeenCalled();
+  });
+});
+
+describe('l’alerte de fin de repos', () => {
+  /** Ce que le système tient à l'instant : identifiant → secondes avant de sonner. */
+  let scheduled: Map<string, number>;
+  let schedule: jest.SpyInstance;
+  let dismiss: jest.SpyInstance;
+
+  const bridge = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
+
+  beforeEach(() => {
+    // Le canal dépend de la préférence de vibration, lue en base.
+    resetDatabase();
+    scheduled = new Map();
+    schedule = jest
+      .spyOn(Notifications, 'scheduleNotificationAsync')
+      .mockImplementation(async ({ identifier = 'aléatoire', trigger }) => {
+        await bridge();
+        scheduled.set(identifier, (trigger as { seconds: number }).seconds);
+
+        return identifier;
+      });
+    jest
+      .spyOn(Notifications, 'cancelScheduledNotificationAsync')
+      .mockImplementation(async (identifier) => {
+        await bridge();
+        scheduled.delete(identifier);
+      });
+    dismiss = jest.spyOn(Notifications, 'dismissNotificationAsync');
+  });
+
+  // La file vit dans le module : on la vide avant de rendre les vraies horloges,
+  // sinon une annulation en attente bloquerait le test suivant.
+  afterEach(async () => {
+    stopRest();
+    await jest.advanceTimersByTimeAsync(1_000);
+    jest.mocked(Notifications.cancelScheduledNotificationAsync).mockResolvedValue();
+  });
+
+  it('porte le même identifiant d’un repos à l’autre, pour se remplacer', async () => {
+    startRest(60);
+    await jest.advanceTimersByTimeAsync(61_000);
+    startRest(90);
+    await jest.advanceTimersByTimeAsync(1_000);
+
+    const identifiers = schedule.mock.calls.map(([request]) => request.identifier);
+
+    expect(identifiers).toEqual(['rest-over', 'rest-over']);
+  });
+
+  it('se retire au retour dans l’app, même repos fini depuis longtemps', async () => {
+    await initRestNotifications();
+    startRest(30);
+    moveTo('background');
+    await jest.advanceTimersByTimeAsync(120_000);
+    dismiss.mockClear();
+
+    moveTo('active');
+
+    expect(dismiss).toHaveBeenCalledWith('rest-over');
+  });
+
+  it('se retire quand le repos suivant démarre, et quand on arrête le repos', () => {
+    startRest(60);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+
+    stopRest();
+    expect(dismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('balaie au lancement ce qui restait affiché', async () => {
+    const dismissAll = jest.spyOn(Notifications, 'dismissAllNotificationsAsync');
+
+    await initRestNotifications();
+
+    expect(dismissAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('garde la dernière échéance quand un ajustement croise une programmation', async () => {
+    startRest(60);
+    // 500 ms d'attente, 50 d'annulation : la programmation est en vol.
+    await jest.advanceTimersByTimeAsync(570);
+    adjustRest(60);
+    await jest.advanceTimersByTimeAsync(2_000);
+
+    expect(schedule).toHaveBeenCalledTimes(2);
+    expect([...scheduled.keys()]).toEqual(['rest-over']);
+    expect(scheduled.get('rest-over')).toBeGreaterThan(100);
+  });
+
+  it('ne laisse rien sonner quand on passe le repos pendant la programmation', async () => {
+    startRest(60);
+    await jest.advanceTimersByTimeAsync(570);
+    stopRest();
+    await jest.advanceTimersByTimeAsync(2_000);
+
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(scheduled.size).toBe(0);
   });
 });
