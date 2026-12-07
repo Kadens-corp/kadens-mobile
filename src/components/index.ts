@@ -17,6 +17,7 @@ export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ExerciseFrames, prefetchExerciseImages, type ExerciseFramesProps } from './ExerciseFrames';
 export { Fault, type FaultProps } from './Fault';
 export { Field, type FieldProps } from './Field';
+export { EffortBar, type EffortBarProps } from './EffortBar';
 export { EffortSelector, type EffortSelectorProps } from './EffortSelector';
 export { FeelingSelector, type FeelingSelectorProps } from './FeelingSelector';
 export { Figure, isFeelingLevel, type FeelingLevel, type FigureProps } from './Figure';

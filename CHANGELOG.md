@@ -11,6 +11,14 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Ajouté
+
+- **Noter chaque exercice sur l'écran de ressenti** : sous la forme et la
+  difficulté, une barre de 1 à 10 par exercice de l'entraînement, hors programme
+  compris. Un appui suffit, on peut glisser pour ajuster, et retaper la note
+  l'efface. C'est le RPE de la dernière série : une série déjà notée pendant la
+  séance arrive remplie, et le web la lit comme les autres. Toujours facultatif.
+
 ### Corrigé
 
 - **Les alertes « Repos terminé » ne s'empilent plus** : il n'y en a jamais plus

@@ -102,9 +102,11 @@
  *     affiché.
  * 11. **Le ressenti se note après la clôture, et reste modifiable** (`rating.ts`).
  *     C'est la seule écriture d'une séance close : sa garde est « close sur ce
- *     téléphone », pas `isOpen`. Elle ne retire jamais une note — le téléphone
- *     change une valeur, le web seul l'efface — et sa mutation part dans la
- *     même transaction, comme tout ce qui doit atteindre le serveur.
+ *     téléphone », pas `isOpen`. Elle ne retire jamais la forme ni la difficulté
+ *     — le téléphone change une valeur, le web seul l'efface — et sa mutation
+ *     part dans la même transaction, comme tout ce qui doit atteindre le serveur.
+ *     Noter un **exercice** n'ajoute pas de champ : c'est le `rpe` de sa dernière
+ *     série de travail, et lui s'efface, comme en séance.
  * 12. **La montre Garmin est une télécommande, pas un second journal**
  *     (`watch.ts`, `garmin.ts`). Elle reçoit la cible du dock et renvoie
  *     `validate` ; le téléphone coche par le même `onValidate` que son bouton,
@@ -203,8 +205,15 @@ export { cancelWorkout } from './cancel';
 
 export { saveExerciseSetup } from './setup';
 export { markMessageSeen } from './message';
-export { effortLabel, FEELING_MAX, feelingLabel, rateWorkout, SESSION_RPE_MAX } from './rating';
-export type { WorkoutRating } from './rating';
+export {
+  effortLabel,
+  FEELING_MAX,
+  feelingLabel,
+  rateableExercises,
+  rateWorkout,
+  SESSION_RPE_MAX,
+} from './rating';
+export type { RateableExercise, WorkoutRating } from './rating';
 export type { CancelOutcome } from './cancel';
 
 export { checkSet, setCardioDone, uncheckSet } from './log';
