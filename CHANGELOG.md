@@ -11,6 +11,12 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Modifié
+
+- **L'app se lance sur le simulateur iOS** (`npm run ios`), pour le développement
+  seulement : la version distribuée reste Android. Expo passe en 57.0.34 et React
+  Native en 0.86.3.
+
 ## [1.7.0] - 2026-12-07
 
 ### Ajouté

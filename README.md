@@ -9,7 +9,8 @@ décisions et les tickets sont dans `kadens/docs/feature-live-tracking.md` ; le
 contrat de l'API dans `kadens/docs/api-mobile.md`.
 
 - Expo SDK 57 (React Native 0.86), TypeScript, `expo-router`
-- Android uniquement : aucun ticket ne cible iOS, aucun build iOS n'est vérifié
+- Android est la seule cible distribuée. iOS se lance sur simulateur, pour le
+  développement (voir « Simulateur iOS »)
 - Distribution par dépôt F-Droid auto-hébergé, pas par le Play Store
 
 ---
@@ -31,6 +32,7 @@ npm install
 cp .env.example .env      # puis renseigner l'IP LAN (voir plus bas)
 npm start                 # QR à scanner avec Expo Go
 npm run android           # ouvre directement sur l'appareil/émulateur connecté
+npm run ios               # compile et ouvre sur le simulateur iOS (macOS)
 ```
 
 Autres commandes :
@@ -41,6 +43,29 @@ npm run lint       # ESLint (config Expo + Prettier)
 npm run format     # Prettier en écriture
 npm run typecheck  # tsc --noEmit
 ```
+
+### Simulateur iOS
+
+Prérequis : un Mac, **Xcode** avec le runtime iOS
+(`xcodebuild -downloadPlatform iOS`) et **CocoaPods** (`brew install cocoapods`).
+
+```bash
+npm run ios                                # simulateur par défaut
+npm run ios -- --device "iPhone 18 Pro"    # en choisir un
+npm run ios -- --port 8082                 # si Metro tourne déjà pour Android
+```
+
+- Le simulateur partage le réseau du Mac : `EXPO_PUBLIC_API_URL=http://localhost:8000`
+  suffit, sans IP LAN.
+- Pas de caméra, donc pas de QR : se connecter par « Saisir le code » ou
+  « Email et mot de passe ».
+- `modules/rest-countdown` et `modules/garmin-link` n'existent qu'en Kotlin : ni
+  décompte de repos en notification, ni lien avec la montre.
+- `ios/` n'est pas versionné, comme `android/` : il est régénéré par
+  `expo prebuild`.
+- `enableSceneSupport` (`expo-build-properties`, dans `app.json`) est nécessaire
+  pour qu'un build Xcode 27 se lance sur iOS 27. À retirer au passage au SDK 58,
+  qui l'intègre.
 
 ## Design : tokens, polices et visuels
 

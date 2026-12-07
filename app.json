@@ -11,6 +11,9 @@
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
+    "ios": {
+      "bundleIdentifier": "fr.antoninpamart.kadens"
+    },
     "android": {
       "package": "fr.antoninpamart.kadens",
       "versionCode": 1,
@@ -54,6 +57,14 @@
           "icon": "./assets/images/notification.png",
           "color": "#d8261e",
           "defaultChannel": "rest"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
         }
       ],
       "./plugins/with-release-signing.js",
