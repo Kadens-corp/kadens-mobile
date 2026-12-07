@@ -11,6 +11,12 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Corrigé
+
+- **Les alertes « Repos terminé » ne s'empilent plus** : il n'y en a jamais plus
+  d'une dans le volet, la nouvelle remplace l'ancienne. Elle se retire aussi
+  toute seule dès qu'on revient dans l'app, ou quand le repos suivant démarre.
+
 ## [1.6.0] - 2026-11-22
 
 ### Ajouté
