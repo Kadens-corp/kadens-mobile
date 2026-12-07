@@ -1,0 +1,152 @@
+{
+  "pkg": "kadens-mobile",
+  "globalName": "Kadens",
+  "shape": "package",
+  "buildCmd": "node .design-sync/build/build.mjs",
+  "entry": "dist/design-system/index.js",
+  "cssEntry": "styles.css",
+  "guidelinesGlob": ["design-system.md", "site-icons.md"],
+  "provider": {
+    "component": "SafeAreaProvider",
+    "props": {
+      "initialMetrics": {
+        "insets": {
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844
+        }
+      }
+    },
+    "inner": {
+      "component": "ThemeProvider"
+    }
+  },
+  "componentSrcMap": {
+    "Pressable": null,
+    "ScrollView": null,
+    "StyleSheet": null,
+    "Text": null,
+    "View": null,
+    "SafeAreaProvider": null,
+    "ThemeProvider": null
+  },
+  "docsMap": {
+    "Button": "../../.design-sync/groups/actions.md",
+    "FilterChip": "../../.design-sync/groups/actions.md",
+    "Field": "../../.design-sync/groups/saisie.md",
+    "NumberStepper": "../../.design-sync/groups/saisie.md",
+    "FeelingSelector": "../../.design-sync/groups/ressenti.md",
+    "EffortSelector": "../../.design-sync/groups/ressenti.md",
+    "EffortBar": "../../.design-sync/groups/ressenti.md",
+    "Figure": "../../.design-sync/groups/ressenti.md",
+    "Header": "../../.design-sync/groups/structure.md",
+    "Card": "../../.design-sync/groups/structure.md",
+    "Sheet": "../../.design-sync/groups/structure.md",
+    "MessageSheet": "../../.design-sync/groups/structure.md",
+    "EmptyState": "../../.design-sync/groups/bandeaux.md",
+    "Fault": "../../.design-sync/groups/bandeaux.md",
+    "OfflineBanner": "../../.design-sync/groups/bandeaux.md",
+    "UpdateBanner": "../../.design-sync/groups/bandeaux.md",
+    "BodyMap": "../../.design-sync/groups/corps.md",
+    "MuscleMap": "../../.design-sync/groups/corps.md",
+    "ExerciseFrames": "../../.design-sync/groups/corps.md",
+    "Chip": "../../.design-sync/groups/marques.md",
+    "Icon": "../../.design-sync/groups/marques.md",
+    "Site": "../../.design-sync/groups/site.md",
+    "SiteIcon": "../../.design-sync/groups/site.md"
+  },
+  "dtsPropsFor": {
+    "BodyMap": "/** Zones chargées et leur palier (1 touchée, 2 chargée, 3 la plus chargée). Une zone absente est au repos. */\n  levels: ReadonlyMap<'chest' | 'back' | 'lower_back' | 'traps' | 'shoulders' | 'biceps' | 'triceps' | 'forearms' | 'abs' | 'obliques' | 'glutes' | 'quadriceps' | 'hamstrings' | 'adductors' | 'calves' | 'shins' | 'full_body', 1 | 2 | 3>;\n  silhouette: 'male' | 'female';\n  /** Hauteur d'une planche, en points. 240 par défaut. */\n  height?: number;",
+    "MuscleMap": "load: { areas: readonly { area: 'chest' | 'back' | 'lower_back' | 'traps' | 'shoulders' | 'biceps' | 'triceps' | 'forearms' | 'abs' | 'obliques' | 'glutes' | 'quadriceps' | 'hamstrings' | 'adductors' | 'calves' | 'shins' | 'full_body'; sets: number; percent: number; level: 1 | 2 | 3 }[]; fullBody: number; unmapped: number };\n  silhouette: 'male' | 'female';\n  /** Libellé français d'une zone : 'quadriceps' -> 'Quadriceps'. */\n  labelOf: (area: 'chest' | 'back' | 'lower_back' | 'traps' | 'shoulders' | 'biceps' | 'triceps' | 'forearms' | 'abs' | 'obliques' | 'glutes' | 'quadriceps' | 'hamstrings' | 'adductors' | 'calves' | 'shins' | 'full_body') => string;\n  /** Hauteur d'une planche, en points. */\n  height?: number;",
+    "Field": "/** Libellé du champ, en mono capitales. */\n  label: string;\n  /** Aide sous le champ. */\n  hint?: string;\n  /** Message d'erreur sous le champ ; passe le filet au rouge. */\n  error?: string;\n  value?: string;\n  defaultValue?: string;\n  /** Reçoit le texte, pas un événement DOM. */\n  onChangeText?: (text: string) => void;\n  onSubmitEditing?: () => void;\n  onFocus?: () => void;\n  onBlur?: () => void;\n  placeholder?: string;\n  multiline?: boolean;\n  maxLength?: number;\n  secureTextEntry?: boolean;\n  editable?: boolean;\n  autoFocus?: boolean;\n  autoCorrect?: boolean;\n  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';\n  autoComplete?: string;\n  keyboardType?: 'default' | 'number-pad' | 'decimal-pad' | 'numeric' | 'email-address' | 'phone-pad' | 'url';\n  inputMode?: 'none' | 'text' | 'decimal' | 'numeric' | 'tel' | 'search' | 'email' | 'url';\n  style?: object;\n  testID?: string;",
+    "EffortBar": "/** Le nom de l'exercice noté. */\n  label: string;\n  /** 1 à 10, ou `null` tant que rien n'est noté. */\n  value: number | null;\n  /** `null` quand on retape le cran retenu. */\n  onChange: (value: number | null) => void;\n  /** Le palier d'un cran, à fournir : 7 -> 'Difficile'. */\n  describe: (value: number) => string | null;\n  testID?: string;",
+    "EffortSelector": "label: string;\n  /** 1 à 10, ou `null` tant que rien n'est choisi. */\n  value: number | null;\n  onChange: (value: number) => void;\n  /** Le palier d'un cran, à fournir : 7 -> 'Difficile'. Écrit à côté du chiffre. */\n  describe: (value: number) => string | null;\n  /** Les bornes, écrites sous l'escalier. */\n  ends: [string, string];\n  testID?: string;",
+    "FeelingSelector": "/** La question posée, en tête de l'échelle. */\n  label: string;\n  /** 1 à 5, ou `null` tant que rien n'est choisi. */\n  value: number | null;\n  onChange: (value: 1 | 2 | 3 | 4 | 5) => void;\n  /** Le libellé d'un cran, à fournir : 4 -> 'En forme'. */\n  describe: (value: number) => string | null;\n  /** Les bornes, écrites tant que rien n'est choisi. */\n  ends?: [string, string];\n  testID?: string;",
+    "MessageSheet": "visible: boolean;\n  body: string;\n  /** L'image ou le GIF du message. `null` : texte seul. */\n  mediaUrl: string | null;\n  /** Toute fermeture vaut « vu » : croix, voile, bouton retour. */\n  onClose: () => void;",
+    "UpdateBanner": "/** Le numéro de la version disponible. `null` : le bandeau reste, sans le nommer. */\n  versionName: string | null;\n  onPress: () => void;\n  testID?: string;"
+  },
+  "overrides": {
+    "Sheet": {
+      "cardMode": "single",
+      "viewport": "390x640",
+      "primaryStory": "CorrigerUneSerie"
+    },
+    "MessageSheet": {
+      "cardMode": "single",
+      "viewport": "390x640",
+      "primaryStory": "AvecImage"
+    },
+    "Header": {
+      "cardMode": "column"
+    },
+    "Fault": {
+      "cardMode": "column"
+    },
+    "OfflineBanner": {
+      "cardMode": "column"
+    },
+    "UpdateBanner": {
+      "cardMode": "column"
+    },
+    "FeelingSelector": {
+      "cardMode": "column"
+    },
+    "EffortSelector": {
+      "cardMode": "column"
+    },
+    "EffortBar": {
+      "cardMode": "column"
+    },
+    "EmptyState": {
+      "cardMode": "column"
+    },
+    "Card": {
+      "cardMode": "column"
+    },
+    "MuscleMap": {
+      "cardMode": "column"
+    },
+    "Icon": {
+      "cardMode": "column"
+    },
+    "Button": {
+      "cardMode": "column"
+    },
+    "FilterChip": {
+      "cardMode": "column"
+    },
+    "BodyMap": {
+      "cardMode": "column"
+    },
+    "Chip": {
+      "cardMode": "column"
+    },
+    "Field": {
+      "cardMode": "column"
+    },
+    "NumberStepper": {
+      "cardMode": "column"
+    },
+    "ExerciseFrames": {
+      "cardMode": "column"
+    },
+    "Figure": {
+      "cardMode": "column"
+    },
+    "Site": {
+      "cardMode": "column",
+      "viewport": "1120x800"
+    },
+    "SiteIcon": {
+      "cardMode": "column"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}

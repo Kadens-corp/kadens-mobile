@@ -53,3 +53,10 @@ yarn-error.*
 /modules/*/android/.cxx/
 
 .java-version
+
+# /design-sync : scripts, sorties et état local. Le reste de .design-sync/ est versionné.
+/.ds-sync/
+/ds-bundle/
+/.design-sync/.cache/
+/.design-sync/learnings/
+/.design-sync/node_modules
