@@ -93,6 +93,8 @@ const INK: InkCase[] = [
   // faible en KL-39 (elle tombait à 3,4:1 sur le papier).
   { ink: 'textSecondary', on: 'bg', role: 'caption', where: 'mention sur le papier' },
   { ink: 'text', on: 'bg', role: 'caption', where: "libellé du cran choisi d'une échelle" },
+  { ink: 'text', on: 'bg', role: 'bodyStrong', where: "nom d'un exercice à noter" },
+  { ink: 'text', on: 'bg', role: 'numeric', where: "RPE d'un exercice à noter" },
   { ink: 'textSecondary', on: 'bg', role: 'eyebrow', where: 'sur-titre sur le papier' },
   { ink: 'textSecondary', on: 'surface', role: 'caption', where: 'mention dans une feuille' },
   { ink: 'textSecondary', on: 'surfaceRaised', role: 'caption', where: 'mention dans un bloc' },

@@ -1,10 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, EffortSelector, EmptyState, FeelingSelector, Header } from '@/components';
-import { effortLabel, feelingLabel, longDate, rateWorkout, useWorkout } from '@/session';
+import {
+  Button,
+  EffortBar,
+  EffortSelector,
+  EmptyState,
+  FeelingSelector,
+  Header,
+} from '@/components';
+import {
+  effortLabel,
+  feelingLabel,
+  longDate,
+  rateableExercises,
+  rateWorkout,
+  useSessionProgram,
+  useWorkout,
+} from '@/session';
 import { layout, space, text, themed, useStyles } from '@/theme';
 
 /**
@@ -12,9 +27,17 @@ import { layout, space, text, themed, useStyles } from '@/theme';
  *
  * Deux questions, aux échelles de Garmin : **comment tu t'es senti** (forme 1-5,
  * en bonhommes) et **à quel point c'était dur** (difficulté 1-10, en escalier).
- * Rien d'autre : c'est l'écran qu'on remplit en rangeant ses affaires, il doit
- * tenir en deux gestes. Le pourquoi des deux dessins est dans
- * `FeelingSelector` et `EffortSelector`.
+ * C'est l'écran qu'on remplit en rangeant ses affaires, l'essentiel doit tenir en
+ * deux gestes. Le pourquoi des deux dessins est dans `FeelingSelector` et
+ * `EffortSelector`.
+ *
+ * ## Puis chaque exercice, pour qui veut
+ *
+ * En dessous, une barre par exercice de l'entraînement : un appui chacune (#16).
+ * Après les deux questions et jamais avant, pour que l'écran se valide sans
+ * descendre jusque-là. Ce n'est pas un RPE de plus à tenir : la note va dans la
+ * dernière série de l'exercice, donc une série déjà notée en séance arrive
+ * remplie (`rating.ts`).
  *
  * ## Après la clôture, pas à sa place
  *
@@ -27,13 +50,16 @@ import { layout, space, text, themed, useStyles } from '@/theme';
  * ## Facultatif, modifiable, jamais effacé d'ici
  *
  * « Passer » n'écrit rien. Rouvert plus tard, l'écran part des valeurs
- * enregistrées et n'écrit que ce qui change (`rateWorkout`). Une échelle ne se
- * vide pas : retirer une note est un geste du web, comme le veut le contrat.
+ * enregistrées et n'écrit que ce qui change (`rateWorkout`). Les deux échelles de
+ * la séance ne se vident pas : retirer une note est un geste du web, comme le
+ * veut le contrat. Celle d'un exercice, si : c'est une valeur de série.
  */
 export default function SessionRateScreen() {
   const styles = useStyles(sheets);
   const { uuid } = useLocalSearchParams<{ uuid: string }>();
   const workout = useWorkout(uuid);
+  const program = useSessionProgram(uuid);
+  const exercises = useMemo(() => rateableExercises(program), [program]);
   const insets = useSafeAreaInsets();
 
   // Brouillon : `null` = pas touché, la valeur enregistrée comble. Même schéma
@@ -41,6 +67,9 @@ export default function SessionRateScreen() {
   // l'échelle sous le doigt au prochain pull.
   const [feelingDraft, setFeeling] = useState<number | null>(null);
   const [rpeDraft, setRpe] = useState<number | null>(null);
+  // Ici `null` est une valeur (« effacée ») : c'est l'absence de la table qui dit
+  // « pas touché ».
+  const [setDrafts, updateSetDrafts] = useState<ReadonlyMap<string, number | null>>(new Map());
 
   if (workout === undefined) {
     return <View style={styles.screen} />;
@@ -66,7 +95,7 @@ export default function SessionRateScreen() {
   const editing = workout.feeling !== null || workout.sessionRpe !== null;
 
   function save() {
-    rateWorkout(uuid, { feeling, sessionRpe });
+    rateWorkout(uuid, { feeling, sessionRpe, sets: setDrafts });
     router.back();
   }
 
@@ -100,6 +129,30 @@ export default function SessionRateScreen() {
           describe={effortLabel}
           ends={['Très léger', 'Maximal']}
         />
+
+        {exercises.length > 0 ? (
+          <View style={styles.exercises}>
+            <View style={styles.head}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
+                Et chaque exercice ?
+              </Text>
+              <Text style={styles.caption}>
+                Le RPE de ta dernière série. Retape la note pour l’effacer.
+              </Text>
+            </View>
+
+            {exercises.map(({ key, name, setUuid, rpe }) => (
+              <EffortBar
+                key={key}
+                testID={`rate-${key}`}
+                label={name}
+                value={setDrafts.has(setUuid) ? (setDrafts.get(setUuid) ?? null) : rpe}
+                onChange={(next) => updateSetDrafts((drafts) => new Map(drafts).set(setUuid, next))}
+                describe={effortLabel}
+              />
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* Une seule action primaire, en bas, comme dans toute la séance (KL-39). */}
@@ -107,7 +160,7 @@ export default function SessionRateScreen() {
         <Button
           label={editing ? 'Enregistrer' : 'Valider'}
           block
-          disabled={feeling === null && sessionRpe === null}
+          disabled={feeling === null && sessionRpe === null && setDrafts.size === 0}
           onPress={save}
         />
         <Button
@@ -130,6 +183,8 @@ const sheets = themed((c) => ({
   head: { gap: space[3] },
   name: { ...text.name, color: c.text },
   caption: { ...text.caption, color: c.textSecondary },
+  sectionTitle: { ...text.sectionTitle, color: c.text },
+  exercises: { gap: space[8] },
   actions: {
     gap: space[4],
     paddingTop: space[6],

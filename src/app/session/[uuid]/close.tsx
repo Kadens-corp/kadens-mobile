@@ -30,6 +30,7 @@ import {
   isClosed,
   isRunning,
   longDate,
+  rateableExercises,
   recordGain,
   sessionRecords,
   targetAreaLabel,
@@ -44,6 +45,7 @@ import {
   type DeviationAxis,
   type DeviationState,
   type ExerciseOutcome,
+  type RateableExercise,
   type RecordGain,
   type SessionRecord,
   type SessionSummary,
@@ -141,6 +143,7 @@ export default function SessionCloseScreen() {
   const areas = useExerciseAreas(program);
   const { silhouette } = usePreferences();
   const load = useMemo(() => buildBodyLoad(program, areas), [program, areas]);
+  const rateable = useMemo(() => rateableExercises(program), [program]);
 
   if (workout === undefined) {
     return <View style={styles.screen} />;
@@ -229,6 +232,7 @@ export default function SessionCloseScreen() {
           <Rating
             feeling={workout.feeling}
             sessionRpe={workout.sessionRpe}
+            exercises={rateable}
             onEdit={() => router.push(`/session/${uuid}/rate`)}
           />
         ) : null}
@@ -313,15 +317,18 @@ function leaveToToday(): void {
 function Rating({
   feeling,
   sessionRpe,
+  exercises,
   onEdit,
 }: {
   feeling: number | null;
   sessionRpe: number | null;
+  exercises: RateableExercise[];
   onEdit: () => void;
 }) {
   const styles = useStyles(sheets);
   const colors = useColors();
-  const rated = feeling !== null || sessionRpe !== null;
+  const ratedExercises = exercises.filter((exercise) => exercise.rpe !== null).length;
+  const rated = feeling !== null || sessionRpe !== null || ratedExercises > 0;
 
   return (
     <View style={styles.section}>
@@ -346,6 +353,14 @@ function Rating({
               <Text style={styles.body}>
                 Difficulté : <Text style={styles.ratingValue}>{sessionRpe}/10</Text> ·{' '}
                 {effortLabel(sessionRpe)}
+              </Text>
+            ) : null}
+            {ratedExercises > 0 ? (
+              <Text style={styles.body}>
+                Exercices notés :{' '}
+                <Text style={styles.ratingValue}>
+                  {ratedExercises}/{exercises.length}
+                </Text>
               </Text>
             ) : null}
           </View>
