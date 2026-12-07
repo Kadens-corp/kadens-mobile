@@ -67,6 +67,22 @@ npm run ios -- --port 8082                 # si Metro tourne déjà pour Android
   pour qu'un build Xcode 27 se lance sur iOS 27. À retirer au passage au SDK 58,
   qui l'intègre.
 
+### iPhone physique
+
+Avec un compte Apple gratuit, ajouté dans Xcode (Settings, Accounts). L'app
+expire au bout de 7 jours : la réinstaller par la même commande.
+
+```bash
+npx expo run:ios --device    # pas `npm run ios`, qui force Metro sur localhost
+```
+
+- iPhone branché en USB, **mode développeur** activé (Réglages, Confidentialité
+  et sécurité).
+- Contre un Symfony local, il faut l'IP LAN, comme sur Android (voir plus bas).
+- `plugins/with-local-notifications-only.js` retire la capacité « Push
+  Notifications », qu'un compte gratuit ne peut pas signer. Les alertes de repos
+  sont locales et n'en dépendent pas.
+
 ## Design : tokens, polices et visuels
 
 L'identité vient du serveur, elle ne se redéfinit pas ici.

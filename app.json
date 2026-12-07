@@ -51,6 +51,7 @@
           "recordAudioAndroid": false
         }
       ],
+      "./plugins/with-local-notifications-only.js",
       [
         "expo-notifications",
         {
