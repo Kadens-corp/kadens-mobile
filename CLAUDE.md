@@ -9,7 +9,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Kadens Mobile: a live workout-tracking Android app for [Kadens](https://kadens.antoninpamart.fr). It runs a scheduled
 workout, logs what was actually done set by set, and does this **offline**, syncing later. The Symfony server lives
 in a sibling repo (`kadens`); the full spec, decisions, and tickets are in `kadens/docs/feature-live-tracking.md`,
-and the API contract is in `kadens/docs/api-mobile.md`. Android only — no iOS tickets, no iOS build is verified.
+and the API contract is in `kadens/docs/api-mobile.md`. Android is the only
+distributed target; iOS runs on the simulator, for development only (see "iOS simulator" below).
 Distributed via a self-hosted F-Droid repo, not the Play Store.
 
 Stack: Expo SDK 57 (React Native 0.86), TypeScript, `expo-router`, Drizzle ORM over `expo-sqlite`.
@@ -22,6 +23,7 @@ cp .env.example .env          # then set the LAN IP, see below
 
 npm start                     # adb reverse + expo start --localhost; scan the QR with Expo Go
 npm run android                # adb reverse + expo run:android on the connected device/emulator
+npm run ios                    # expo run:ios on the iOS simulator (macOS + Xcode + CocoaPods)
 npm run web                    # react-native-web render; dev convenience only, nothing is verified there
 
 npm run lint                   # ESLint (eslint-config-expo + Prettier)
@@ -55,6 +57,14 @@ The phone is not the machine: `localhost` in `EXPO_PUBLIC_API_URL` resolves to t
 
 `EXPO_PUBLIC_API_URL` is only a dev default — in real use, the pairing QR shown in `/profile/settings` carries the
 server URL and configures it in the process (KL-48).
+
+### iOS simulator
+
+`npm run ios` (add `-- --port 8082` when Metro already runs for Android). The simulator shares the Mac's network, so
+`EXPO_PUBLIC_API_URL=http://localhost:8000` works there. It has no camera: log in with the code or the password, not
+the QR. `modules/rest-countdown` and `modules/garmin-link` are Kotlin only, so both are absent on iOS. `ios/` is not
+versioned, like `android/`. `enableSceneSupport` (`expo-build-properties`, in `app.json`) is required for an Xcode 27
+build to launch on iOS 27; remove it when moving to SDK 58, which includes it.
 
 ### Native modules and the `android/` folder
 
