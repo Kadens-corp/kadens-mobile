@@ -11,6 +11,13 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Corrigé
+
+- **L'app ne se ferme plus au lancement d'une séance** : la 1.7.0 embarquait par
+  erreur un brouillon du lien avec la montre Garmin, qui faisait planter la
+  version publiée dès l'ouverture de l'écran de séance. Il est retiré en
+  attendant d'être terminé et testé sur une vraie montre.
+
 ## [1.7.0] - 2026-12-07
 
 ### Ajouté

@@ -4,9 +4,7 @@ Cadrage du lien entre une montre Garmin (Vivoactive 5) et Kadens Mobile : un
 appui sur le bouton de la montre valide la série en cours, exactement comme le
 bouton principal du `SessionDock`.
 
-Statut : **en cours**. Jalons 1 à 3 écrits (module natif, appli montre
-minimale dans `kadens-watch/`, branchement sur l'écran de séance), pas encore
-essayés sur la vraie montre. Repos et `ActivityRecording` restent à faire.
+Statut : **cadrage**, rien n'est codé.
 
 ---
 
@@ -54,17 +52,17 @@ journal.
   ```json
   {
     "t": "target",
-    "key": "e412/p3",
+    "key": "e412#3",
     "name": "Développé couché",
-    "set": "A1 · Série 3",
-    "detail": "8 reps × 82,5 kg"
+    "set": "3/4",
+    "reps": 8,
+    "kg": 82.5,
+    "rest": 120
   }
   ```
 
-  `key` identifie la ligne (`lineKey`), ou l'exercice pour un cardio qui se
-  coche entier. Les textes partent **formatés**, comme le dock les écrit : la
-  montre ne connaît ni les unités ni la virgule décimale. Sans cible (tout est
-  coché), il envoie `{ "t": "done" }`.
+  `key` identifie la ligne (clé de flux de l'exercice + rang de la ligne). Sans
+  cible (tout est coché), il envoie `{ "t": "done" }`.
 
 - Il renvoie la cible **à chaque changement** : série cochée, ligne corrigée,
   réorganisation (KL-52), exercice ajouté. Et à la demande de la montre (`hello`).
@@ -79,7 +77,7 @@ journal.
 ### 2.2 La montre (télécommande)
 
 - Affiche la cible reçue : nom, série, reps × charge.
-- Bouton haut (`onSelect`) : envoie `{ "t": "validate", "key": "e412/p3",
+- Bouton haut (`onSelect`) : envoie `{ "t": "validate", "key": "e412#3",
 "seq": 17 }`.
 - Affiche le repos, vibre à l'échéance.
 - Enregistre en parallèle une activité Garmin (`ActivityRecording.createSession`,
@@ -97,9 +95,7 @@ journal.
   à jour. C'est ce qui empêche un double appui, ou un appui parti pendant qu'on
   cochait au doigt, de valider la série d'après.
 - **Idempotence par `seq`.** La montre numérote ses envois. Le téléphone garde le
-  dernier `seq` traité et ignore un renvoi déjà vu. La montre repart de 1 à
-  chaque lancement et commence par `{ "t": "hello" }`, qui remet ce compteur à
-  zéro (et fait renvoyer la cible).
+  dernier `seq` traité par séance et ignore un renvoi déjà vu.
 - **Accusé obligatoire.** Le téléphone répond `{ "t": "ack", "seq": 17 }` suivi de
   la nouvelle cible. Sans accusé sous ~3 s, la montre l'affiche (« non transmis »)
   et ne coche rien d'elle-même. Elle ne tient **aucune file hors ligne** : une
@@ -143,12 +139,10 @@ Un hook dédié (`useGarminLink(upNext, rest, onValidate)`) garde l'écran lisib
 
 À vérifier en le faisant :
 
-- ~~l'emplacement du SDK~~ : Maven Central,
-  `com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar`. Licence : Garmin
-  Connect IQ SDK License Agreement ;
-- ~~les permissions Bluetooth~~ : **aucune**. Le SDK ne fait pas de Bluetooth,
-  il se lie à l'appli Garmin Connect. Le `<queries>` qu'Android 11+ exige pour
-  la voir est déjà dans le manifeste du SDK, fusionné au build : pas de plugin ;
+- l'emplacement et la licence du Connect IQ Mobile SDK Android (dépôt Maven ou
+  AAR à embarquer) ;
+- les permissions Bluetooth Android 12+ à déclarer, **par plugin `app.json`**
+  (`android/` n'est pas versionné) ;
 - la réception quand l'app est en arrière-plan. L'écran de séance garde déjà
   l'écran allumé (`useKeepScreenAwake`), mais un message reçu alors que le JS
   est suspendu est perdu : d'où l'accusé obligatoire côté montre.
@@ -202,20 +196,3 @@ Contraintes de la Vivoactive 5 :
 
 Tests Jest possibles sans montre : le contrôle `key` / `seq` et la construction
 de la charge utile sont du JS pur, à sortir dans `@/session`.
-
----
-
-## 8. Développer sans montre : le simulateur
-
-Le SDK Android sait parler au simulateur Connect IQ du Mac (mode `TETHERED`)
-au lieu de la vraie montre.
-
-1. Lancer l'appli montre dans le simulateur (VS Code, F5, `vivoactive5`).
-2. `adb forward tcp:7381 tcp:7381` (téléphone ou émulateur Android branché).
-3. `EXPO_PUBLIC_GARMIN_SIMULATOR=1` dans `.env`, puis `npm run android`
-   (recompilation : le module natif est nouveau).
-4. Ouvrir une séance commencée sur le téléphone, puis dans le simulateur
-   `Connection > Start` si la connexion adb n'est pas déjà établie.
-
-Le mode simulateur est réputé capricieux sur les forums Garmin (« ADB
-Disconnected », ordre de démarrage). Il ne remplace pas l'essai sur la montre.
