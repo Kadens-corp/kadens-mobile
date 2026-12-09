@@ -12,11 +12,3 @@
  * `undefined`.
  */
 export const API_URL: string | undefined = process.env.EXPO_PUBLIC_API_URL;
-
-/**
- * Le lien montre parle au **simulateur** Connect IQ du Mac au lieu de la vraie
- * montre (`docs/feature-garmin-link.md`). Développement seulement : il faut en
- * plus `adb forward tcp:7381 tcp:7381` et le simulateur lancé. Écrit en toutes
- * lettres pour la même raison que `API_URL`.
- */
-export const GARMIN_SIMULATOR: boolean = process.env.EXPO_PUBLIC_GARMIN_SIMULATOR === '1';

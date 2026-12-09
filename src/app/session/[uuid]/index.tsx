@@ -84,7 +84,6 @@ import {
   uncheckSet,
   updateSet,
   useExerciseLibrary,
-  useGarminLink,
   useKeepScreenAwake,
   usePreferences,
   useRestActive,
@@ -532,12 +531,6 @@ export default function SessionScreen() {
     },
     [uuid, consumeDraft, dropOverride],
   );
-
-  // La montre Garmin, si elle est là : elle affiche la cible de la barre basse
-  // et la valide par le même `onValidate` (`@/session`, `watch.ts`). La cible
-  // brute, pas celle du rangement : ranger le déroulé ne change pas la série
-  // qu'on est en train de faire.
-  useGarminLink(running, upNext, upNext ? targetValues(upNext) : null, onValidate);
 
   // Annuler la séance : elle n'a pas eu lieu. **Confirmé**, parce que c'est le
   // seul geste de cet écran qui efface du réalisé et qu'aucun « défaire » ne le

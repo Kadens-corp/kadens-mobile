@@ -1,6 +1,0 @@
-{
-  "platforms": ["android"],
-  "android": {
-    "modules": ["fr.antoninpamart.kadens.garminlink.GarminLinkModule"]
-  }
-}

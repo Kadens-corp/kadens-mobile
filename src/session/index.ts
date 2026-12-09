@@ -107,11 +107,6 @@
  *     part dans la même transaction, comme tout ce qui doit atteindre le serveur.
  *     Noter un **exercice** n'ajoute pas de champ : c'est le `rpe` de sa dernière
  *     série de travail, et lui s'efface, comme en séance.
- * 12. **La montre Garmin est une télécommande, pas un second journal**
- *     (`watch.ts`, `garmin.ts`). Elle reçoit la cible du dock et renvoie
- *     `validate` ; le téléphone coche par le même `onValidate` que son bouton,
- *     seulement si la `key` est encore la cible courante et le `seq` jamais vu.
- *     Rien ne part au serveur par ce chemin, et sans module natif rien ne change.
  */
 
 export { buildBodyLoad, EMPTY_BODY_LOAD, tallyBodyLoad } from './areas';
@@ -289,9 +284,6 @@ export type {
 } from './summary';
 
 export { useKeepScreenAwake } from './wake';
-
-export { targetKey, targetMessage, useGarminLink, WATCH_APP_ID } from './watch';
-export type { WatchOutbound } from './watch';
 
 export {
   dayCountsQuery,
