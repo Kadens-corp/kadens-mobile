@@ -197,3 +197,14 @@ export function abbrDate(date: string): string {
 
   return `${at.getDate()} ${MONTHS_SHORT[at.getMonth()]}`;
 }
+
+/**
+ * « dim » et « 6 » : le jour d'une ligne d'historique, en colonne (#19). La
+ * liste ne couvre que trente jours, le mois s'y lit à l'ordre des lignes ; le
+ * libellé d'accessibilité, lui, dit la date entière (`longDate`).
+ */
+export function dayStamp(date: string): { weekday: string; day: string } {
+  const at = parse(date);
+
+  return { weekday: WEEKDAYS_SHORT[at.getDay()], day: String(at.getDate()) };
+}

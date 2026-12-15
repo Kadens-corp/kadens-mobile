@@ -133,6 +133,28 @@ export interface PrescribedBlock {
   exercises: PrescribedExerciseLine[];
 }
 
+/**
+ * Ce que le programme d'une séance annonce, résumé une fois au pull (#19).
+ *
+ * Les listes (« Aujourd'hui », la bande de jours, l'historique) peignent une
+ * séance à la couleur de son activité et annoncent ses exercices et ses séries,
+ * mais ne lisent jamais `prescribed_snapshot` (`schema.ts`). Le résumé est donc
+ * calculé là où le document arrive, et rangé sur la séance datée.
+ *
+ * `activities` compte les **exercices prescrits par activité**, la même entrée
+ * que `ActivityType::rankByCount` côté serveur : c'est le classement qui dit la
+ * dominante (aplat) et la deuxième (bande), et il se fait à la lecture
+ * (`rankActivities`, `@/session`). Un exercice que la bibliothèque locale ne
+ * connaît pas n'y compte pas.
+ */
+export interface ProgramDigest {
+  activities: Partial<Record<ActivityType, number>>;
+  /** Lignes du programme, tous blocs confondus. */
+  exercises: number;
+  /** Séries de travail prescrites : échauffement exclu, tours de bloc compris. */
+  workingSets: number;
+}
+
 /** Le plan d'où vient une séance datée, quand elle en vient d'un. */
 export interface PlanRef {
   id: number;

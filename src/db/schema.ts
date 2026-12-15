@@ -20,6 +20,7 @@ import type {
   PerformanceSession,
   PlanRef,
   PrescribedBlock,
+  ProgramDigest,
   ScheduledStatus,
   SetType,
   TargetArea,
@@ -251,6 +252,15 @@ export const scheduledWorkout = sqliteTable(
      * ne descend pas de chaîne vide.
      */
     planInstruction: text('plan_instruction'),
+    /**
+     * Le résumé du programme (#19) : exercices par activité, nombre d'exercices
+     * et de séries de travail. **Dérivé** de `prescribed_snapshot` et de la
+     * bibliothèque, réécrit à chaque pull avec le document qu'il résume
+     * (`sync/digest.ts`) — jamais par le téléphone, qui ne recompose pas le
+     * programme. Il existe pour que les listes colorent et chiffrent une séance
+     * sans remonter le plus gros document de la base. Nul sans programme.
+     */
+    programDigest: text('program_digest', { mode: 'json' }).$type<ProgramDigest>(),
   },
   (t) => [
     // L'écran « Aujourd'hui » (KL-28) et ses jours voisins lisent par date.

@@ -14,9 +14,12 @@ import {
   patchSyncStateIn,
   prescribedSnapshot,
   scheduledWorkout,
+  type ActivityType,
+  type ProgramDigest,
   type Transaction,
 } from '@/db';
 
+import { digestProgram } from './digest';
 import { pendingMessages, pendingSetups, pendingUuids } from './queue';
 
 /**
@@ -84,7 +87,9 @@ export function applyBootstrap(payload: BootstrapPayload): PullReport {
 
     const exercises = upsertExercises(tx, payload);
     const removedExercises = removeExercises(tx, payload, guarded);
-    const schedule = applySchedule(tx, payload, guarded);
+    // Après la bibliothèque, et c'est voulu : le résumé de chaque programme
+    // lit l'activité de ses exercices dans l'état que ce pull vient d'écrire.
+    const schedule = applySchedule(tx, payload, guarded, exerciseActivities(tx));
     const removedSchedule = purgeSchedule(tx, payload, guarded);
 
     replaceHistory(tx, payload, running.length > 0);
@@ -248,6 +253,7 @@ function applySchedule(
   tx: Transaction,
   payload: BootstrapPayload,
   guarded: Set<string>,
+  activities: ReadonlyMap<number, ActivityType>,
 ): { applied: number; protectedCount: number } {
   let applied = 0;
   let protectedCount = 0;
@@ -261,11 +267,15 @@ function applySchedule(
       continue;
     }
 
+    // Le résumé suit le programme qu'il résume, séance protégée comprise : il
+    // est de la programmation, comme le document qui descend juste après.
+    const digest = digestProgram(workout.blocks, activities);
+
     if (guarded.has(workout.uuid)) {
-      applyProgrammingOnly(tx, workout);
+      applyProgrammingOnly(tx, workout, digest);
       protectedCount += 1;
     } else {
-      applyWholeWorkout(tx, workout);
+      applyWholeWorkout(tx, workout, digest);
     }
 
     applySnapshot(tx, workout);
@@ -282,7 +292,11 @@ function applySchedule(
  * étant net par champ, une séance sans mutation en attente a déjà été poussée —
  * ce qui revient du serveur *est* ce que le téléphone y a mis.
  */
-function applyWholeWorkout(tx: Transaction, workout: ScheduledWorkoutPayload): void {
+function applyWholeWorkout(
+  tx: Transaction,
+  workout: ScheduledWorkoutPayload,
+  digest: ProgramDigest | null,
+): void {
   const values = {
     uuid: workout.uuid,
     date: workout.date as string,
@@ -298,6 +312,7 @@ function applyWholeWorkout(tx: Transaction, workout: ScheduledWorkoutPayload): v
     ...(workout.sessionRpe !== undefined ? { sessionRpe: workout.sessionRpe } : {}),
     plan: workout.plan,
     ...planInstruction(workout),
+    programDigest: digest,
   };
 
   tx.insert(scheduledWorkout)
@@ -326,7 +341,11 @@ function planInstruction(workout: ScheduledWorkoutPayload): { planInstruction?: 
  * serait le pire des trois : le document relu au push suivant repartirait en
  * `planned` et la clôture serait perdue au moment même où on essaie de l'envoyer.
  */
-function applyProgrammingOnly(tx: Transaction, workout: ScheduledWorkoutPayload): void {
+function applyProgrammingOnly(
+  tx: Transaction,
+  workout: ScheduledWorkoutPayload,
+  digest: ProgramDigest | null,
+): void {
   tx.update(scheduledWorkout)
     .set({
       date: workout.date as string,
@@ -336,6 +355,7 @@ function applyProgrammingOnly(tx: Transaction, workout: ScheduledWorkoutPayload)
       // La consigne de case est de la programmation : retouchée sur le web
       // pendant la séance, elle doit se lire à la série suivante.
       ...planInstruction(workout),
+      programDigest: digest,
     })
     .where(eq(scheduledWorkout.uuid, workout.uuid))
     .run();
@@ -664,5 +684,20 @@ function knownExerciseIds(tx: Transaction): Set<number> {
       .from(exercise)
       .all()
       .map((row) => row.id),
+  );
+}
+
+/**
+ * L'activité de chaque exercice connu, pour le résumé des programmes (#19). Lue
+ * comme `knownExerciseIds` : une fois par pull, après l'écriture de la
+ * bibliothèque, en mémoire.
+ */
+function exerciseActivities(tx: Transaction): Map<number, ActivityType> {
+  return new Map(
+    tx
+      .select({ id: exercise.id, activity: exercise.activity })
+      .from(exercise)
+      .all()
+      .map((row) => [row.id, row.activity]),
   );
 }

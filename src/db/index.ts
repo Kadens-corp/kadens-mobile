@@ -89,6 +89,7 @@ export type {
   PrescribedExerciseLine,
   PrescribedSetLine,
   PrescriptionType,
+  ProgramDigest,
   ScheduledStatus,
   SetType,
   TargetArea,
