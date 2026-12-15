@@ -11,6 +11,37 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Modifié
+
+- **L'app prend les couleurs du site** : chaque séance se peint à la couleur de
+  son activité (salle, course, natation, vélo, mobilité, autre), comme le
+  calendrier web. L'activité principale colore la carte du jour, l'en-tête de la
+  séance et de sa clôture, la ligne de l'historique ; une deuxième activité se
+  lit en bande dessous, et l'icône est toujours là.
+- **La carte du jour annonce la séance** : nom en grand, activités, nombre
+  d'exercices et de séries, sans avoir à l'ouvrir. Toute la carte ouvre la
+  séance. Une séance uniquement cardio se montre en ligne compacte, puisqu'elle
+  ne se saisit pas sur le téléphone.
+- **La bande des jours dit ce qu'il y a** : un trait à la couleur de chaque
+  séance sous le jour, au lieu d'un simple point.
+- **Pendant la séance**, l'en-tête garde le nom et l'avancement ; chaque
+  exercice porte la pastille de son activité, l'exercice en cours et les
+  supersets un rail à sa couleur, et la jauge du repos aussi. Une série cochée
+  passe au vert, avec sa coche.
+- **L'historique se parcourt d'un coup d'œil** : une ligne par séance, le jour
+  à gauche, la séance à la couleur de son activité, son ressenti, et une coche
+  ou « Manquée ».
+- Les marques d'état s'accordent avec la séance : « Prévue », « Faite »,
+  « Manquée ».
+- **Le résumé de fin de séance tient sur un écran** : un en-tête compact, les
+  quatre chiffres sur une rangée, et la carte des muscles visible dessous, de
+  quoi faire une capture. La durée s'écrit « 1h58 » au lieu de « 1:58:00 ».
+
+### Corrigé
+
+- Les boutons « Démarrer la séance » et « Terminer la séance » de la barre
+  basse prennent toute la largeur.
+
 ## [1.7.1] - 2026-12-09
 
 ### Corrigé

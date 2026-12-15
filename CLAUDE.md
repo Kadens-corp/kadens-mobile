@@ -389,10 +389,18 @@ land on the same drawing. A new icon is imported server-side first
 The five feeling **figures** (`src/components/Figure.tsx`) follow the same rule from a different source: they are
 Kadens' own drawings, frozen server-side in `assets/icons/kadens/feeling-{1..5}.svg` and transcribed here.
 
-**Red means one of three things** and nothing else: a primary action, intensity, failure. Categories
-(activity, target area, block role) are coded by their **rank in the grey scale** (`colors.cat1…cat4`), never
-by an invented hue. Failure is `colors.statusMissed`, not `colors.primary` — they share a value today, not a
-meaning, and the web uses `--color-status-missed` on `.kd-flash--error`.
+**Red means one of three things** and nothing else: a primary action, intensity, failure. **Activities have
+their own palette** since the redesign (#19, the web's « Vif » palette, `docs/design-system.md` §2): a workout
+is painted with its **dominant** activity as a solid fill, the **second** as a 3-6 pt band, the icon always
+there. Only `src/components/activity.tsx` reads the `activity*` tokens (`useActivityPaint`, like the web's
+`kd-act--*` carrier classes); anything written on a fill uses `onActivity`, and the dark tints are **not** used
+behind secondary ink (3.8:1, under AA) — the current exercise keeps its grey background and only its rail is
+coloured. The ranking is the server's `ActivityType::rankByCount` (`session/activities.ts`), so a workout has
+the same colour on the web calendar and here. Lists never read `prescribed_snapshot` for it: the pull stores
+a `program_digest` on `scheduled_workout` (activity counts, exercises, working sets, `sync/digest.ts`).
+Other categories (target area, block role) are still coded by their **rank in the grey scale**
+(`colors.cat1…cat4`), never by an invented hue. Failure is `colors.statusMissed`, not `colors.primary` — they
+share a value today, not a meaning, and the web uses `--color-status-missed` on `.kd-flash--error`.
 
 ### Ticket references
 

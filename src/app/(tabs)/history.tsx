@@ -1,9 +1,20 @@
 import { router } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { Button, Card, Chip, EmptyState, hasMuscleLoad, Header, MuscleMap } from '@/components';
+import {
+  ACTIVITY_ICONS,
+  Card,
+  EmptyState,
+  hasMuscleLoad,
+  Header,
+  Icon,
+  MuscleMap,
+  useActivityPaint,
+} from '@/components';
 import {
   abbrDate,
+  activityLabel,
+  dayStamp,
   feelingLabel,
   longDate,
   targetAreaLabel,
@@ -15,6 +26,7 @@ import {
   type DayWorkout,
   type WeekGlance,
 } from '@/session';
+import type { ActivityType } from '@/db';
 import { space, text, themed, useStyles } from '@/theme';
 
 /**
@@ -66,9 +78,11 @@ export default function HistoryScreen() {
         {workouts.length > 0 ? (
           <>
             <WeekCard glance={week} />
-            {workouts.map((workout) => (
-              <PastCard key={workout.uuid} workout={workout} />
-            ))}
+            <View style={styles.rows}>
+              {workouts.map((workout) => (
+                <PastRow key={workout.uuid} workout={workout} />
+              ))}
+            </View>
             {/* Le rappel vient après la liste, pas avant : il explique une
                 absence qu'on ne constate qu'en arrivant au bout. */}
             <Text style={styles.reach}>
@@ -98,6 +112,7 @@ export default function HistoryScreen() {
 function WeekCard({ glance }: { glance: WeekGlance }) {
   const styles = useStyles(sheets);
   const { silhouette } = usePreferences();
+  const gym = useActivityPaint('gym');
   const { sessions, load } = glance;
 
   return (
@@ -120,7 +135,11 @@ function WeekCard({ glance }: { glance: WeekGlance }) {
           accessibilityLabel={`${sessions} séance${sessions > 1 ? 's' : ''} de muscu faite${sessions > 1 ? 's' : ''}`}
           style={styles.count}
         >
-          <Text style={styles.countValue}>{sessions}</Text>
+          {/* Le compte sur l'aplat de la salle (#19) : c'est de la muscu qu'il
+              parle, et c'est la couleur qui le dit avant le mot. */}
+          <View style={[styles.countBox, { backgroundColor: gym.fill }]}>
+            <Text style={[styles.countValue, { color: gym.on }]}>{sessions}</Text>
+          </View>
           <Text style={styles.countLabel}>
             séance{sessions > 1 ? 's' : ''} de muscu faite{sessions > 1 ? 's' : ''}
           </Text>
@@ -141,56 +160,125 @@ function WeekCard({ glance }: { glance: WeekGlance }) {
 }
 
 /**
- * Une séance passée.
+ * Une séance passée, en ligne (#19) : le jour en colonne, puis la séance en
+ * aplat de son activité — l'icône de la dominante, le nom, le ressenti, l'état.
  *
- * Aucun bouton primaire : relire n'est jamais urgent, et un écran de rouges qui
- * se répètent ne dirait plus rien (règle 2). C'est la même carte que celle de
- * l'écran « Aujourd'hui », à l'action près — d'où le titre en date : ici la date
- * est l'information qui distingue deux lignes, pas le plan.
+ * Aucun bouton : la ligne entière ouvre la séance. Relire n'est jamais urgent,
+ * et une colonne de « Voir la séance » répétés ne disait rien de plus que la
+ * ligne elle-même.
+ *
+ * **L'état se dit sans la couleur.** Faite : une coche. Manquée : la pastille
+ * écrite en rouge (l'échec, règle 2) sur un aplat assombri — la hachure du
+ * calendrier web, que React Native ne dessine pas. Ni l'un ni l'autre : rien,
+ * la séance a été rouverte ici et s'annonce dans son libellé.
  */
-function PastCard({ workout }: { workout: DayWorkout }) {
+function PastRow({ workout }: { workout: DayWorkout }) {
   const styles = useStyles(sheets);
   const state = workoutStateLabel(workout);
-  // La teinte se lit sur le **statut**, pas sur `state.done` : une séance que le
-  // serveur donne pour faite mais qu'on vient de rouvrir ici s'annonce « En
-  // cours », et le rouge de l'échec n'a rien à y faire (règle 2).
-  const tone = state.done ? 'done' : workout.status === 'missed' ? 'missed' : 'planned';
+  const [dominant = null, second = null] = workout.activities;
+  const paint = useActivityPaint(dominant);
+  const missed = workout.status === 'missed' && !workout.running;
+  const stamp = dayStamp(workout.date);
+  const detail = pastDetail(workout);
 
   return (
-    <Card title={longDate(workout.date)} right={<Chip label={state.label} tone={tone} dot />}>
-      <View style={styles.stack}>
-        {/* Un nom saisi : Barlow, casse normale (règle 4). */}
-        <Text style={styles.name}>{workout.title ?? 'Séance libre'}</Text>
-
-        <View style={styles.marks}>
-          {workout.loggedSets > 0 ? (
-            <Text style={styles.caption}>
-              {workout.loggedSets} série{workout.loggedSets > 1 ? 's' : ''} consignée
-              {workout.loggedSets > 1 ? 's' : ''}
-            </Text>
-          ) : (
-            // Une sortie course ou vélo n'a pas de séries : le réalisé du cardio
-            // se résume à son statut (§0.2). L'absence se dit, elle ne se laisse
-            // pas lire comme un oubli.
-            <Text style={styles.caption}>Aucune série consignée</Text>
-          )}
-          {/* Le ressenti, en marque de lecture : on parcourt l'historique pour
-              savoir comment ça s'est passé, pas seulement si ça a eu lieu. */}
-          {workout.feeling !== null ? <Chip label={feelingLabel(workout.feeling) ?? ''} /> : null}
-          {workout.sessionRpe !== null ? (
-            <Chip label={`Difficulté ${workout.sessionRpe}/10`} tone="accent" />
-          ) : null}
-          {workout.pendingSync ? <Chip label="À synchroniser" /> : null}
-        </View>
-
-        <Button
-          label="Voir la séance"
-          variant="ghost"
-          onPress={() => router.push(`/session/${workout.uuid}`)}
-        />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${longDate(workout.date)}, ${workout.title ?? 'Séance libre'}, ${state.label}. ${detail}`}
+      accessibilityHint="Voir la séance"
+      onPress={() => router.push(`/session/${workout.uuid}`)}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+    >
+      <View style={styles.stamp}>
+        <Text style={styles.stampWeekday}>{stamp.weekday}</Text>
+        <Text style={styles.stampDay}>{stamp.day}</Text>
       </View>
-    </Card>
+
+      <View
+        style={[
+          styles.rowBody,
+          { backgroundColor: missed ? paint.deep : paint.fill },
+          second !== null && styles.rowBanded,
+        ]}
+      >
+        <View style={styles.rowIcon}>
+          <Icon
+            name={dominant === null ? 'circle-dot' : ACTIVITY_ICONS[dominant]}
+            size={20}
+            color={paint.on}
+          />
+        </View>
+        <View style={styles.rowText}>
+          {/* Un nom saisi : Barlow, casse normale (règle 4). */}
+          <Text style={[styles.rowName, { color: paint.on }]} numberOfLines={2}>
+            {workout.title ?? 'Séance libre'}
+          </Text>
+          <Text style={[styles.rowDetail, { color: paint.on }]} numberOfLines={1}>
+            {detail}
+          </Text>
+        </View>
+        {missed ? (
+          <View style={styles.missed}>
+            <Text style={styles.missedLabel}>{state.label}</Text>
+          </View>
+        ) : state.done ? (
+          <View style={styles.rowState}>
+            <Icon name="check" size={20} color={paint.on} />
+          </View>
+        ) : (
+          <View style={styles.rowState} />
+        )}
+        {/* La deuxième activité, en bande au pied de l'aplat. */}
+        {second !== null ? <SecondBand activity={second} /> : null}
+      </View>
+    </Pressable>
   );
+}
+
+/** La bande de la deuxième activité, posée au pied de la ligne sans la grandir. */
+function SecondBand({ activity }: { activity: ActivityType }) {
+  const styles = useStyles(sheets);
+  const paint = useActivityPaint(activity);
+
+  return <View style={[styles.band, { backgroundColor: paint.fill }]} />;
+}
+
+/**
+ * Ce qu'on cherche en parcourant l'historique : comment ça s'est passé, pas
+ * seulement si ça a eu lieu. Le ressenti d'abord, sinon les séries consignées ;
+ * la difficulté ensuite. Rien de tout ça — une sortie cardio n'a pas de séries
+ * (§0.2) — et la ligne dit de quoi la séance était faite.
+ */
+function pastDetail(workout: DayWorkout): string {
+  const parts: string[] = [];
+  const feeling = feelingLabel(workout.feeling);
+
+  if (feeling !== null) {
+    parts.push(feeling);
+  } else if (workout.loggedSets > 0) {
+    parts.push(`${workout.loggedSets} série${workout.loggedSets > 1 ? 's' : ''}`);
+  }
+
+  if (workout.sessionRpe !== null) {
+    parts.push(`difficulté ${workout.sessionRpe}/10`);
+  }
+
+  if (parts.length === 0) {
+    parts.push(
+      workout.activities.length > 0
+        ? workout.activities.map(activityLabel).join(', ')
+        : 'Aucune série consignée',
+    );
+  }
+
+  // Pas une erreur, donc pas de rouge : la séance attend juste du réseau.
+  if (workout.pendingSync) {
+    parts.push('à synchroniser');
+  }
+
+  const sentence = parts.join(', ');
+
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
 const sheets = themed((c) => ({
@@ -200,13 +288,50 @@ const sheets = themed((c) => ({
   // barre est `fixed` et où `.kd-page` doit lui réserver sa hauteur.
   page: { padding: space[8], gap: space[8] },
   stack: { gap: space[6] },
-  marks: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[3] },
-  name: { ...text.name, color: c.text },
   caption: { ...text.caption, color: c.textSecondary },
+  rows: { gap: space[4] },
+
+  // Une ligne d'historique (#19) : la colonne du jour sur la carte, la séance
+  // en aplat. Les couleurs de l'aplat sont posées à l'appel.
+  row: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    minHeight: 68,
+    backgroundColor: c.surfaceRaised,
+  },
+  rowPressed: { opacity: 0.85 },
+  stamp: { width: 58, alignItems: 'center', justifyContent: 'center', gap: space[1] },
+  stampWeekday: { ...text.eyebrow, color: c.textSecondary },
+  stampDay: { ...text.sectionTitle, color: c.text },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  // La bande prend sa place en rembourrage : le texte ne passe pas dessous.
+  rowBanded: { paddingBottom: 4 },
+  rowIcon: { width: 42, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  rowText: {
+    flex: 1,
+    gap: space[1],
+    paddingTop: space[4],
+    paddingBottom: space[5],
+    paddingRight: space[3],
+  },
+  rowName: text.name,
+  rowDetail: text.captionStrong,
+  rowState: { minWidth: space[8], alignItems: 'flex-start' },
+  band: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4 },
+  // « Manquée » s'écrit au rouge qui écrit, sur le papier : posé sur l'aplat, il
+  // aurait dépendu de la couleur de l'activité pour se lire.
+  missed: {
+    marginRight: space[5],
+    paddingVertical: space[1],
+    paddingHorizontal: space[3],
+    backgroundColor: c.surfaceRaised,
+  },
+  missedLabel: { ...text.eyebrow, color: c.primaryOnTint },
   weekTitle: { ...text.action, flexShrink: 0 },
   weekRange: { ...text.caption, color: c.textSecondary, flexShrink: 1, textAlign: 'right' },
-  count: { flexDirection: 'row', alignItems: 'baseline', gap: space[4] },
-  countValue: { ...text.kpi, color: c.text },
+  count: { flexDirection: 'row', alignItems: 'center', gap: space[5] },
+  countBox: { minWidth: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  countValue: { ...text.kpi, fontSize: 30, lineHeight: 30 },
   countLabel: { ...text.body, color: c.textSecondary, flexShrink: 1 },
   reach: { ...text.caption, color: c.textSecondary, textAlign: 'center' },
 }));
