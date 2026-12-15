@@ -25,6 +25,15 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ### Modifié
 
+- **Des réglages plus compacts** : une ligne par réglage, le libellé à gauche
+  et la valeur ou le contrôle à droite. Le départ automatique et la vibration
+  du repos deviennent des interrupteurs. Le thème se règle sur deux rangées,
+  Couleurs (Kadens, Classique) et Papier (Clair, Sombre, Auto), « Auto »
+  remplaçant « Suivre le téléphone » ; la silhouette passe aussi en deux
+  pastilles. Les explications tiennent en une ligne sous chaque groupe.
+  L'écran est environ un tiers plus court. La synchronisation vient en tête,
+  puis le repos et l'affichage, le compte et la version ensuite, et le bouton
+  « Se déconnecter » ferme la page.
 - **L'app prend les couleurs du site** : chaque séance se peint à la couleur de
   son activité (salle, course, natation, vélo, mobilité, autre), comme le
   calendrier web. L'activité principale colore la carte du jour, l'en-tête de la

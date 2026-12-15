@@ -189,6 +189,17 @@ const INK: InkCase[] = [
   { ink: 'primaryOnTint', on: 'bg', role: 'body', where: 'accent qui écrit, sur le papier' },
   { ink: 'primaryOnTint', on: 'surface', role: 'caption', where: 'accent qui écrit, en feuille' },
   { ink: 'statusDone', on: 'surfaceRaised', role: 'eyebrow', where: 'chip « faite »' },
+  // Les lignes des réglages : libellé à l'encre, valeur à l'encre secondaire,
+  // et l'état de la synchronisation dans l'en-tête du groupe, sur le papier.
+  { ink: 'text', on: 'surfaceRaised', role: 'body', where: "libellé d'une ligne de réglage" },
+  {
+    ink: 'textSecondary',
+    on: 'surfaceRaised',
+    role: 'body',
+    where: "valeur d'une ligne de réglage",
+  },
+  { ink: 'statusDone', on: 'bg', role: 'eyebrow', where: 'synchronisation « à jour »' },
+  { ink: 'text', on: 'bg', role: 'eyebrow', where: 'envois en attente' },
 
   // La refonte « éléments plus chaleureux » : record, exercice bouclé, ressenti.
   { ink: 'text', on: 'primaryTint', role: 'numeric', where: 'valeurs de la série record' },
@@ -292,6 +303,12 @@ const SHAPES: { color: ThemeToken; on: ThemeToken; where: string }[] = [
   // Le bonhomme non retenu est la cible qu'on vise pour changer de forme.
   { color: 'textSoft', on: 'surfaceRaised', where: 'bonhomme de forme non retenu' },
   { color: 'text', on: 'surfaceRaised', where: 'bonhomme de forme retenu' },
+  // L'interrupteur des réglages : éteint, cadre et curseur à l'encre douce ;
+  // allumé, piste à l'encre et curseur au papier du bloc.
+  { color: 'textSoft', on: 'surfaceRaised', where: 'interrupteur éteint' },
+  { color: 'text', on: 'surfaceRaised', where: 'piste d’un interrupteur allumé' },
+  { color: 'surfaceRaised', on: 'text', where: 'curseur d’un interrupteur allumé' },
+  { color: 'textSecondary', on: 'surfaceRaised', where: "icône d'une ligne d'action" },
   // Le filet qui désigne la marche retenue, sur le papier de la page.
   { color: 'text', on: 'bg', where: "filet de la marche d'escalier retenue" },
   // La case cochée est verte depuis #19, sa coche à l'encre de l'aplat dessus.

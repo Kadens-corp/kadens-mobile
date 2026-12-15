@@ -105,6 +105,12 @@ const ICONS = {
   ],
   /** Coché : la séance faite, dans la liste et sur l'en-tête de clôture (#19). */
   check: [{ d: 'M20 6L9 17l-5-5' }],
+  /** Tout resynchroniser, dans les réglages : la base repart du serveur. */
+  'refresh-cw': [
+    { d: 'M3 12a9 9 0 0 1 9-9a9.75 9.75 0 0 1 6.74 2.74L21 8' },
+    { d: 'M21 3v5h-5m5 4a9 9 0 0 1-9 9a9.75 9.75 0 0 1-6.74-2.74L3 16' },
+    { d: 'M8 16H3v5' },
+  ],
 
   // --- Les activités (#19) ------------------------------------------------
   //

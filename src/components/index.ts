@@ -42,6 +42,7 @@ export { OfflineBanner, type OfflineBannerProps } from './OfflineBanner';
 export { hasMuscleLoad, MuscleMap, type MuscleMapLoad, type MuscleMapProps } from './MuscleMap';
 export { MessageSheet, prefetchMessageMedia, type MessageSheetProps } from './MessageSheet';
 export { Sheet, type SheetProps } from './Sheet';
+export { Switch, type SwitchProps } from './Switch';
 export { UpdateBanner, type UpdateBannerProps } from './UpdateBanner';
 
 /**

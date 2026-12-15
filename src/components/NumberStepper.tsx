@@ -56,6 +56,11 @@ import { layout, space, text, themed, useStyles, useColors } from '@/theme';
 export type NumberStepperProps = {
   /** Libellé du compteur. Écrit par l'app : mono capitales (règle 4). */
   label?: string;
+  /**
+   * Ce que TalkBack annonce du champ quand le libellé n'est pas affiché au-dessus
+   * (une ligne de réglage le porte déjà à gauche). Ignoré si `label` est donné.
+   */
+  accessibilityLabel?: string;
   value: number;
   onChange: (value: number) => void;
   /** Incrément. 2,5 kg par défaut — le plus petit disque d'une salle. */
@@ -94,6 +99,7 @@ function parseNumber(raw: string): number | null {
 
 export function NumberStepper({
   label,
+  accessibilityLabel,
   value,
   onChange,
   step = 2.5,
@@ -245,7 +251,7 @@ export function NumberStepper({
         {stepButton(-1)}
         <View style={[styles.valueBox, disabled && styles.blocked]}>
           <TextInput
-            accessibilityLabel={label}
+            accessibilityLabel={label ?? accessibilityLabel}
             // Sans lui, TalkBack annoncerait un champ vide dès la prise de
             // focus — le brouillon vidé ne doit pas effacer la valeur dite.
             accessibilityValue={{ text: `${formatNumber(value)}${unit ? ` ${unit}` : ''}` }}
