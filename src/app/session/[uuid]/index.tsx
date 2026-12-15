@@ -1427,7 +1427,7 @@ function RestStrip({ activity }: { activity: ActivityType | null }) {
         <View
           style={[
             styles.restFill,
-            { width: `${Math.round(ratio * 100)}%`, backgroundColor: paint.fill },
+            { width: `${Math.round(ratio * 100)}%`, backgroundColor: paint.ink },
           ]}
         />
       </View>
@@ -1813,7 +1813,7 @@ function GroupSection({ group, ...handlers }: { group: SessionGroup } & SectionH
   }
 
   return (
-    <View style={[styles.group, { borderLeftColor: paint.fill }]}>
+    <View style={[styles.group, { borderLeftColor: paint.ink }]}>
       <Text style={styles.groupHead}>Superset {group.label} · enchaîné sans repos</Text>
       {body}
     </View>
@@ -1894,7 +1894,7 @@ function ExerciseSection({
     // deux lignes plus bas, et le rouge reste à l'action primaire (règle 2).
     <View
       ref={current ? targetRef : null}
-      style={[styles.exercise, current && [styles.exerciseNow, { borderLeftColor: paint.fill }]]}
+      style={[styles.exercise, current && [styles.exerciseNow, { borderLeftColor: paint.ink }]]}
     >
       <View style={styles.exerciseHead}>
         <ActivityMark activity={activity} />
@@ -2866,7 +2866,7 @@ function SetRow({
             !checked && !actionable && styles.boxIdle,
           ]}
         >
-          {checked ? <Icon name="check" size={18} color={colors.onActivity} /> : null}
+          {checked ? <Icon name="check" size={18} color={colors.onSetChecked} /> : null}
         </Animated.View>
       </Pressable>
     </View>
@@ -2977,7 +2977,7 @@ function CardioRow({
       <View style={styles.spacer} />
       <Text style={styles.caption}>{checked ? 'Fait' : 'À faire'}</Text>
       <View style={[styles.box, checked && styles.boxChecked, !editable && styles.boxIdle]}>
-        {checked ? <Icon name="check" size={18} color={colors.onActivity} /> : null}
+        {checked ? <Icon name="check" size={18} color={colors.onSetChecked} /> : null}
       </View>
     </Pressable>
   );
@@ -3698,7 +3698,7 @@ function ExercisePicker({
                   sinon elle promettrait une accumulation qui n'existe pas. */}
               {multiple ? (
                 <View style={[styles.box, selected && styles.boxChecked]}>
-                  {selected ? <Icon name="check" size={18} color={colors.onActivity} /> : null}
+                  {selected ? <Icon name="check" size={18} color={colors.onSetChecked} /> : null}
                 </View>
               ) : null}
             </Pressable>
@@ -4150,7 +4150,7 @@ const sheets = themed((c) => ({
   },
   // Cochée, elle passe au vert du statut « fait », coche dessinée (#19) : la
   // case pleine d'encre se confondait avec la ligne appuyée qui la porte.
-  boxChecked: { borderColor: c.statusDone, backgroundColor: c.statusDone },
+  boxChecked: { borderColor: c.setChecked, backgroundColor: c.setChecked },
   boxIdle: { borderColor: c.borderMuted },
 
   // La barre basse : posée sur le bas de l'écran, filet en tête, fond appuyé.

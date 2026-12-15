@@ -98,6 +98,7 @@ export const light = {
   statusDone: '#006d14',
   statusPlanned: '#8a8a82',
   statusMissed: '#d8261e',
+  statusMissedText: '#a81a14',
   success: '#006d14',
   successTint: '#e8f2ea',
 } as const;
@@ -190,6 +191,7 @@ export const dark = {
   statusDone: '#45a35a',
   statusPlanned: '#8a8a82',
   statusMissed: '#d8261e',
+  statusMissedText: '#f0544c',
   success: '#45a35a',
   successTint: '#13281a',
 } as const satisfies ColorSet;

@@ -1,8 +1,9 @@
 import { eq } from 'drizzle-orm';
+import * as SQLite from 'expo-sqlite';
 
 import { db, type Writer } from './client';
 import { SYNC_STATE_ID, syncState, type SyncStateRow } from './schema';
-import type { ExerciseLanguage } from './types';
+import type { ActivityColors, ExerciseLanguage } from './types';
 
 /**
  * L'accès à la ligne unique de `sync_state`.
@@ -63,4 +64,43 @@ export function patchSyncStateIn(writer: Writer, patch: Partial<Omit<SyncStateRo
     .values({ id: SYNC_STATE_ID, ...patch })
     .onConflictDoUpdate({ target: syncState.id, set: patch })
     .run();
+}
+
+/**
+ * La palette d'activités du compte, **lue synchroniquement**.
+ *
+ * Le fournisseur de thème en a besoin au tout premier rendu : une lecture
+ * asynchrone peindrait l'app une frame dans la palette par défaut, puis dans
+ * celle du lecteur — le flash que `theme.tsx` évite déjà pour le papier. Même
+ * raison que `getPreferences()`, même pilote synchrone.
+ */
+export function getActivityColors(): ActivityColors | null {
+  const row = db
+    .select({ activityColors: syncState.activityColors })
+    .from(syncState)
+    .where(eq(syncState.id, SYNC_STATE_ID))
+    .get();
+
+  return row?.activityColors ?? null;
+}
+
+/**
+ * Prévient quand `sync_state` change — un pull qui descend une nouvelle palette.
+ *
+ * C'est l'écouteur sur lequel `useLiveQuery` est bâti, sans la requête
+ * asynchrone qui va avec : le thème relit lui-même, synchroniquement. Absent
+ * sous Jest (le double de `expo-sqlite` n'a pas d'écouteur) : rien ne s'abonne.
+ */
+export function onSyncStateChange(listener: () => void): () => void {
+  if (typeof SQLite.addDatabaseChangeListener !== 'function') {
+    return () => {};
+  }
+
+  const subscription = SQLite.addDatabaseChangeListener(({ tableName }) => {
+    if (tableName === 'sync_state') {
+      listener();
+    }
+  });
+
+  return () => subscription.remove();
 }

@@ -27,7 +27,7 @@ import {
   type WeekGlance,
 } from '@/session';
 import type { ActivityType } from '@/db';
-import { space, text, themed, useStyles } from '@/theme';
+import { space, text, themed, usePalette, useStyles } from '@/theme';
 
 /**
  * Écran « Historique » (KL-37) — la deuxième entrée de la barre basse.
@@ -240,6 +240,12 @@ function SecondBand({ activity }: { activity: ActivityType }) {
   const styles = useStyles(sheets);
   const paint = useActivityPaint(activity);
 
+  // En Classique, toutes les activités ont le même aplat : la bande ne dirait
+  // rien, comme `ActivityBand`.
+  if (usePalette() === 'classic') {
+    return null;
+  }
+
   return <View style={[styles.band, { backgroundColor: paint.fill }]} />;
 }
 
@@ -326,7 +332,7 @@ const sheets = themed((c) => ({
     paddingHorizontal: space[3],
     backgroundColor: c.surfaceRaised,
   },
-  missedLabel: { ...text.eyebrow, color: c.primaryOnTint },
+  missedLabel: { ...text.eyebrow, color: c.statusMissedText },
   weekTitle: { ...text.action, flexShrink: 0 },
   weekRange: { ...text.caption, color: c.textSecondary, flexShrink: 1, textAlign: 'right' },
   count: { flexDirection: 'row', alignItems: 'center', gap: space[5] },

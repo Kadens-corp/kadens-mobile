@@ -68,6 +68,22 @@ export type BodySilhouette = 'male' | 'female';
  */
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+/**
+ * La palette dans laquelle l'app se peint : celle que le lecteur a choisie sur
+ * le site (`kadens`, activités en couleur et accent à la couleur de sa muscu),
+ * ou l'app d'avant la refonte en couleurs (`classic`, encre, papier et rouge). Persistée à côté du papier (`preference.palette`), pour
+ * la même raison que lui ; ce qu'elle veut dire vit dans `@/theme`.
+ */
+export type PalettePreference = 'classic' | 'kadens';
+
+/**
+ * Une couleur `#rrggbb` par activité, telle que le bootstrap la descend
+ * (`activityColors`) : la palette du compte, défaut compris. Partielle en type,
+ * parce qu'elle vient d'un serveur qui peut avoir une activité de plus ou de
+ * moins que cette version de l'app.
+ */
+export type ActivityColors = Partial<Record<ActivityType, string>>;
+
 export type TargetArea =
   | 'chest'
   | 'back'

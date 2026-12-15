@@ -191,7 +191,7 @@ const sheets = themed((c) => ({
   stack: { gap: space[6] },
   hint: { ...text.body, color: c.textSecondary },
   // Le rouge dit l'échec — un de ses trois emplois (règle 2 du design system).
-  error: { ...text.body, color: c.primaryOnTint },
+  error: { ...text.body, color: c.statusMissedText },
   cameraFrame: {
     aspectRatio: 1,
     width: '100%',

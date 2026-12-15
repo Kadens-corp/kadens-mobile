@@ -19,7 +19,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ActivityType } from '@/db';
-import { layout, space, text, themed, useColors, useStyles, useTheme } from '@/theme';
+import { contrast, layout, space, text, themed, useColors, useStyles } from '@/theme';
 import { ActivityBand, useActivityPaint } from './activity';
 import { Icon } from './Icon';
 
@@ -49,7 +49,7 @@ export function Hero({ activities, onBack, badge, scrolls = false, children }: H
         { paddingTop: (scrolls ? 0 : insets.top) + space[6], backgroundColor: paint.fill },
       ]}
     >
-      {scrolls ? null : <HeroStatusBar />}
+      {scrolls ? null : <HeroStatusBar ink={paint.on} />}
       <View style={styles.top}>
         {onBack ? (
           <Pressable
@@ -85,28 +85,31 @@ export function HeroStatusShade({ activity }: { activity: ActivityType | null })
 
   return (
     <View style={{ height: insets.top, backgroundColor: paint.fill }}>
-      <HeroStatusBar />
+      <HeroStatusBar ink={paint.on} />
     </View>
   );
 }
 
 /**
- * Les icônes de la barre d'état, sur l'aplat. Il est foncé de jour et clair de
- * nuit — l'inverse du papier : elles suivent donc l'encre de l'aplat, pas le
- * thème. La pile de `StatusBar` rend le style de l'app au démontage de l'écran.
+ * Les icônes de la barre d'état, sur l'aplat. En Kadens il est foncé de jour et
+ * clair de nuit — l'inverse du papier ; en Classique, c'est le fond des blocs,
+ * dans le sens du papier. Elles suivent donc l'**encre de l'aplat**, ni le thème
+ * ni la palette : claires si elle est claire. La pile de `StatusBar` rend le
+ * style de l'app au démontage de l'écran.
  */
-function HeroStatusBar() {
-  const theme = useTheme();
-
-  return <StatusBar style={theme === 'dark' ? 'dark' : 'light'} />;
+function HeroStatusBar({ ink }: { ink: string }) {
+  return (
+    <StatusBar style={contrast(ink, '#000000') > contrast(ink, '#ffffff') ? 'light' : 'dark'} />
+  );
 }
 
 /**
  * Une pastille posée sur l'aplat : l'état de la séance (« Prévue », « En cours »),
  * la synchronisation en attente. Contour au filet de l'aplat, mono capitales.
  *
- * `done` la remplit : c'est la séance faite, et la coche se lit à la couleur du
- * statut « fait » sur l'encre de l'aplat, comme sur le web.
+ * `done` la remplit : c'est la séance faite. En Kadens, la coche se lit au vert
+ * du « fait » sur l'encre de l'aplat, comme sur le web ; en Classique, où
+ * l'aplat est blanc, la pastille se remplit de vert (`doneBadge`).
  */
 export function HeroBadge({
   label,
@@ -125,10 +128,12 @@ export function HeroBadge({
     <View
       style={[
         styles.badge,
-        done ? { backgroundColor: paint.on, borderColor: paint.on } : { borderColor: paint.line },
+        done
+          ? { backgroundColor: colors.doneBadge, borderColor: colors.doneBadge }
+          : { borderColor: paint.line },
       ]}
     >
-      {done ? <Icon name="check" size={14} color={colors.statusDone} /> : null}
+      {done ? <Icon name="check" size={14} color={colors.onDoneBadge} /> : null}
       <Text style={[styles.badgeLabel, done ? styles.badgeDone : { color: paint.on }]}>
         {label}
       </Text>
@@ -199,7 +204,7 @@ const sheets = themed((c) => ({
     borderWidth: layout.hairline,
   },
   badgeLabel: text.eyebrow,
-  badgeDone: { color: c.statusDone },
+  badgeDone: { color: c.onDoneBadge },
 
   figures: {
     flexDirection: 'row',

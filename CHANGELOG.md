@@ -11,6 +11,18 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Ajouté
+
+- **Quatre thèmes** dans les réglages : Kadens clair, Kadens sombre, Classique
+  clair et Classique sombre, plus « Suivre le téléphone » pour passer de l'un à
+  l'autre papier avec le système. Kadens, le thème par défaut, peint les
+  activités aux couleurs choisies sur le site, et celle de la muscu devient la
+  couleur des boutons, du record et de l'intensité ; la gamme est recalculée
+  pour rester lisible, de jour comme de nuit. Classique garde la nouvelle mise
+  en page avec les couleurs d'avant : encre, papier et rouge. Dans les quatre,
+  les erreurs restent rouges. Nécessite un serveur qui envoie la palette du
+  compte ; sans elle, Kadens part des couleurs par défaut.
+
 ### Modifié
 
 - **L'app prend les couleurs du site** : chaque séance se peint à la couleur de

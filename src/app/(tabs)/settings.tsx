@@ -11,7 +11,6 @@ import {
   seedDemo,
   type BodySilhouette,
   type ExerciseLanguage,
-  type ThemePreference,
 } from '@/db';
 import {
   dayOffset,
@@ -36,7 +35,17 @@ import {
   type QueuedMutation,
   type SyncPhase,
 } from '@/sync';
-import { setThemePreference, space, text, themed, useStyles } from '@/theme';
+import {
+  setThemeChoice,
+  setThemePreference,
+  space,
+  text,
+  themed,
+  useStyles,
+  useTheme,
+  type PalettePreference,
+  type ThemeName,
+} from '@/theme';
 
 /**
  * Écran « Réglages » (KL-35).
@@ -494,15 +503,19 @@ function RestCard() {
 
 /* --- Affichage ------------------------------------------------------------- */
 
-/** Les trois états du thème, dans l'ordre où on les essaie. */
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'Système' },
-  { value: 'light', label: 'Clair' },
-  { value: 'dark', label: 'Sombre' },
+/**
+ * Les quatre thèmes, dans l'ordre de la grille : une ligne par palette, une
+ * colonne par papier. Kadens d'abord, c'est celui qui est à soi.
+ */
+const THEMES: { palette: PalettePreference; mode: ThemeName; label: string }[] = [
+  { palette: 'kadens', mode: 'light', label: 'Kadens clair' },
+  { palette: 'kadens', mode: 'dark', label: 'Kadens sombre' },
+  { palette: 'classic', mode: 'light', label: 'Classique clair' },
+  { palette: 'classic', mode: 'dark', label: 'Classique sombre' },
 ];
 
 /**
- * Ce qui ne change que le rendu, sur ce téléphone : le papier, puis la
+ * Ce qui ne change que le rendu, sur ce téléphone : le thème, puis la
  * silhouette.
  *
  * **Deux réglages d'affichage, pas des données de compte.** Le serveur porte
@@ -512,16 +525,26 @@ const THEMES: { value: ThemePreference; label: string }[] = [
  * n'active jamais son propre jeu sombre, il l'exporte pour ici. L'en-tête de
  * l'écran dit déjà « Cet appareil », les deux y sont chez eux.
  *
- * Le thème d'abord : il change toute l'app, la silhouette un seul écran.
+ * ## Quatre thèmes, et le téléphone en plus
  *
- * **Une rangée de pilules pour le thème, une bascule pour la silhouette**, et ce
- * n'est pas une inconséquence : à deux valeurs, un bouton qui porte l'état
- * courant se lit d'un mot ; à trois, il faudrait deviner l'ordre du cycle avant
- * de savoir où l'on va.
+ * Un thème croise deux réglages : la palette (Kadens, les couleurs choisies sur
+ * le site ; Classique, l'app d'avant la refonte en couleurs) et le papier. La
+ * mise en page est la même dans les quatre. La grille les
+ * montre croisés, parce que c'est comme ça qu'on choisit — « Kadens sombre »
+ * se lit d'un mot, deux rangées de pilules demanderaient de composer.
+ *
+ * « Suivre le téléphone » n'est pas un cinquième thème mais une bascule du
+ * papier : elle garde la palette et laisse le système dire clair ou sombre. Le
+ * thème coché est alors celui qui est **à l'écran**, et en toucher un force son
+ * papier, puisque c'est ce qu'on vient de demander.
+ *
+ * Le thème d'abord : il change toute l'app, la silhouette un seul écran.
  */
 function DisplayCard() {
   const styles = useStyles(sheets);
   const preferences = usePreferences();
+  const shown = useTheme();
+  const following = preferences.theme === 'system';
   const other: BodySilhouette = preferences.silhouette === 'male' ? 'female' : 'male';
 
   return (
@@ -530,25 +553,37 @@ function DisplayCard() {
         <Text style={styles.label}>Thème</Text>
         <View style={styles.themes}>
           {THEMES.map((option) => (
-            <FilterChip
-              key={option.value}
-              label={option.label}
-              selected={preferences.theme === option.value}
-              accessibilityHint={
-                option.value === 'system'
-                  ? 'Suivre le réglage clair ou sombre du téléphone'
-                  : `Forcer le thème ${option.label.toLowerCase()} sur cet appareil`
-              }
-              // `setThemePreference` et non `patchPreferences` : le magasin du
-              // thème doit être prévenu, sinon l'app garde son papier jusqu'au
-              // prochain lancement.
-              onPress={() => setThemePreference(option.value)}
-            />
+            <View key={option.label} style={styles.themeCell}>
+              <FilterChip
+                label={option.label}
+                selected={preferences.palette === option.palette && shown === option.mode}
+                accessibilityHint={
+                  option.palette === 'kadens'
+                    ? 'Peindre l’app avec les couleurs choisies sur le site'
+                    : 'Revenir à l’app en encre et papier, le rouge pour seul accent'
+                }
+                // `setThemeChoice` et non `patchPreferences` : le magasin du
+                // thème doit être prévenu, sinon l'app garde son papier jusqu'au
+                // prochain lancement.
+                onPress={() => setThemeChoice(option.palette, option.mode)}
+              />
+            </View>
           ))}
         </View>
+        <FilterChip
+          label="Suivre le téléphone"
+          selected={following}
+          accessibilityHint={
+            following
+              ? 'Garder le papier affiché, quoi que dise le téléphone'
+              : 'Passer en clair ou en sombre avec le téléphone'
+          }
+          onPress={() => setThemePreference(following ? shown : 'system')}
+        />
         <Text style={styles.caption}>
-          Par défaut, l’app suit le téléphone. Le forcer ne change que cet appareil : les séances et
-          le compte n’en savent rien.
+          Kadens peint les activités aux couleurs choisies sur le site, et prend celle de la muscu
+          pour les boutons et l’intensité. Classique garde l’app d’avant : encre, papier et rouge.
+          Les erreurs restent rouges. Ce choix ne change que cet appareil.
         </Text>
 
         <Button
@@ -719,6 +754,8 @@ const sheets = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.bg },
   page: { padding: space[8], gap: space[8] },
   themes: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  // Deux par ligne : une rangée par palette, une colonne par papier.
+  themeCell: { flexBasis: '48%', flexGrow: 1 },
   stack: { gap: space[6] },
   spacer: { flex: 1 },
 
@@ -734,11 +771,11 @@ const sheets = themed((c) => ({
   name: { ...text.name, color: c.text, flexShrink: 1 },
   body: { ...text.body, color: c.textSecondary },
   caption: { ...text.caption, color: c.textSecondary },
-  // Le rouge dit l'échec, et rien d'autre (§5 règle 2). `statusMissed` et non
+  // Le rouge dit l'échec, et rien d'autre (§5 règle 2). `statusMissedText` et non
   // `primary` : c'est le token que le web pose sur `.kd-flash--error`, et les
   // deux ne veulent pas dire la même chose — l'un est l'accent d'une action,
   // l'autre l'échec. Ils partagent leur valeur aujourd'hui, pas leur sens.
-  fault: { ...text.body, color: c.primaryOnTint },
+  fault: { ...text.body, color: c.statusMissedText },
 
   queue: { gap: space[5] },
   // Un filet gauche, comme les écarts de la clôture : la ligne se détache sans

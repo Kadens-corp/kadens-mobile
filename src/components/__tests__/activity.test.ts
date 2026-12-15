@@ -10,9 +10,9 @@
 import { activityPaint, mix } from '@/components';
 import { ACTIVITY_ORDER } from '@/session';
 import { AA_TEXT, contrastRatio } from '@/test/contrast';
-import { palettes } from '@/theme';
+import { sampleThemes } from '@/test/themes';
 
-describe.each(Object.entries(palettes))('la peinture des activités — jeu « %s »', (_name, c) => {
+describe.each(sampleThemes())('la peinture des activités — jeu « %s »', (_name, c) => {
   it.each(ACTIVITY_ORDER)('%s se lit sur son aplat et sur son aplat foncé', (activity) => {
     const paint = activityPaint(c, activity);
 
@@ -20,11 +20,11 @@ describe.each(Object.entries(palettes))('la peinture des activités — jeu « %
     expect(contrastRatio(paint.on, paint.deep)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  it("retombe sur l'aplat encre sans activité", () => {
+  it("retombe sur l'aplat neutre sans activité", () => {
     const paint = activityPaint(c, null);
 
-    expect(paint.fill).toBe(c.surfaceInk);
-    expect(paint.on).toBe(c.onInk);
+    expect(paint.fill).toBe(c.paintNeutral);
+    expect(paint.on).toBe(c.onPaintNeutral);
   });
 });
 

@@ -368,8 +368,24 @@ sheet per render would have put an allocation back on the render path of a 3 400
 of a per-second re-render. The reasoning, the provider, and why the preference is read synchronously (no flash at
 mount) are in `src/theme/theme.tsx` — the barrel points there rather than repeating it.
 
-The preference is a three-state setting (system / light / dark) in Settings, stored locally in
-`preference.theme`. It never reaches the server, exactly like `silhouette`.
+**Four themes, two of them computed.** Settings offers Kadens light/dark and Classic light/dark, plus a
+"follow the phone" switch for the paper. Two local columns hold it, `preference.palette` (`classic` | `kadens`)
+and `preference.theme` (system / light / dark); neither reaches the server, exactly like `silhouette`. The
+layout is the same in all four, only colours differ. **Kadens** (the default) is the colour redesign (#19),
+repainted with the colours the account chose on the website (`activityColors` in the bootstrap, stored in
+`sync_state.activity_colors`): the activity palette follows the reader's and the **gym colour becomes the
+accent**. **Classic** is the app before that redesign: monochrome ink and paper, red as the only accent — every
+activity fill is the **block background** (white by day, dark grey at night) with text ink on it, the
+second-activity band disappears (`usePalette()`), a checked set is ink. Hence the rule for components: what is
+a **surface** reads `paint.fill`, what **marks** on paper (a rail, a bar, a day-strip stroke) reads
+`paint.ink` — in Classic the fill is the paper itself. What the server doesn't know about (the checked set, the
+neutral fill and its line, the "Faite" pill) is a mobile-only token, declared in `ThemeColors`
+(`palette.ts`); factories receive `ThemeColors`, not the generated `ColorSet`. Its whole range is derived in `src/theme/palette.ts`
+by `shiftLike()` (OKLCH: each derived token keeps the offset it had from the classic red, so red in gives the
+classic range back), then every pair is pushed until it holds its AA floor. Because those sets only exist at
+runtime, `themed()`/`variants()` build a Kadens sheet **on its first read and cache it per colour key**; the
+two Classic sets stay frozen at module load. `contrast.test.ts` runs its whole table over the site's eight
+swatches and edge colours (`src/test/themes.ts`) — a new pair added there is checked on every theme.
 
 The app's **visuals** (`assets/images/`) are generated the same way, by `tools/build-pwa-icons.php` in the
 server repo, and pulled in by `npm run sync:icons`. Their source is `assets/icons/kadens-red-black.png`, the
@@ -399,7 +415,9 @@ coloured. The ranking is the server's `ActivityType::rankByCount` (`session/acti
 the same colour on the web calendar and here. Lists never read `prescribed_snapshot` for it: the pull stores
 a `program_digest` on `scheduled_workout` (activity counts, exercises, working sets, `sync/digest.ts`).
 Other categories (target area, block role) are still coded by their **rank in the grey scale**
-(`colors.cat1…cat4`), never by an invented hue. Failure is `colors.statusMissed`, not `colors.primary` — they
+(`colors.cat1…cat4`), never by an invented hue. Failure is `colors.statusMissed` (fills) and
+`colors.statusMissedText` (written), never `colors.primary`/`primaryOnTint` — the Kadens themes repaint the
+accent and failure must stay red when the accent turns green. They
 share a value today, not a meaning, and the web uses `--color-status-missed` on `.kd-flash--error`.
 
 ### Ticket references

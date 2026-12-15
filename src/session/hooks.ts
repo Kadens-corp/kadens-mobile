@@ -459,6 +459,7 @@ export function usePreferences(): Omit<PreferenceRow, 'id'> {
             autoRest: row.autoRest,
             silhouette: row.silhouette,
             theme: row.theme,
+            palette: row.palette,
           }
         : DEFAULT_PREFERENCES,
     [row],

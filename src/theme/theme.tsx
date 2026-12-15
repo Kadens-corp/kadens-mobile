@@ -1,5 +1,5 @@
 /**
- * Le thème : deux papiers, une seule source, rien de calculé au rendu.
+ * Le thème : deux papiers, deux palettes, rien de calculé au rendu.
  *
  * L'identité Presse a longtemps tenu en un seul jeu de valeurs — « papier et
  * encre », et c'était écrit ici même. Elle en a deux depuis qu'un écran de séance
@@ -34,12 +34,16 @@
  *
  * Les deux rendent la même paire, donc `useStyles()` lit les deux.
  *
- * ## Ce que le fournisseur publie, et pourquoi c'est une chaîne
+ * ## Ce que le fournisseur publie : un thème résolu
  *
- * `ThemeProvider` croise deux entrées — la préférence (`preference.theme`) et le
- * schéma du système — et ne publie que le résultat : `'light'` ou `'dark'`. Sans
- * lui, chaque composant referait le croisement, et surtout la règle de repli et
- * le contournement de migration se retrouveraient recopiés vingt-cinq fois.
+ * `ThemeProvider` croise trois entrées — le papier (`preference.theme`), la
+ * palette (`preference.palette`, Classique ou Kadens) et le schéma du système —,
+ * plus les couleurs du compte pour la palette Kadens, et ne publie que le
+ * résultat : un `ResolvedTheme` (`palette.ts`), qui porte son papier, son jeu
+ * de couleurs et une clé. Sans lui, chaque composant referait le croisement, et
+ * la règle de repli comme le contournement de migration se retrouveraient
+ * recopiés vingt-cinq fois. L'objet est mémoïsé par clé : son identité ne change
+ * que si les couleurs changent, c'est ce qui borne les re-rendus de l'app.
  *
  * ## Pas de clignotement au lancement, et c'est une décision de lecture
  *
@@ -74,14 +78,63 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { getPreferences, patchPreferences, type ThemePreference } from '@/db';
+import {
+  getActivityColors,
+  getPreferences,
+  onSyncStateChange,
+  patchPreferences,
+  type ActivityColors,
+  type PalettePreference,
+  type ThemePreference,
+} from '@/db';
 
-import { dark, light, type ColorSet, type ThemeName } from './tokens';
+import { classicKey, resolvePalette, type ResolvedTheme, type ThemeColors } from './palette';
+import type { ThemeName } from './tokens';
 
-export type { ThemePreference };
+export type { PalettePreference, ThemePreference };
 
-/** Une valeur déclinée dans les deux jeux. */
-export type Themed<T> = { light: T; dark: T };
+/**
+ * Une valeur déclinée par thème.
+ *
+ * `light` et `dark` sont les deux jeux **Classique**, figés au chargement comme
+ * avant : ils ne dépendent de rien que de la feuille générée, et ne coûtent
+ * qu'un accès de propriété. Un thème Kadens, lui, dépend de couleurs choisies sur le
+ * site, inconnues au chargement : sa feuille se construit **à sa première
+ * lecture**, une fois par jeu de couleurs, et se garde. Rien ne se reconstruit
+ * au rendu suivant — la contrainte « zéro fois au rendu » tient, elle commence
+ * simplement après la première frame du thème au lieu de l'import.
+ */
+export type Themed<T> = {
+  light: T;
+  dark: T;
+  /** La valeur d'un thème résolu. Ce que `useStyles()` appelle. */
+  resolve(theme: ResolvedTheme): T;
+};
+
+function pair<T>(build: (c: ThemeColors) => T): Themed<T> {
+  const fixed = {
+    light: build(resolvePalette('light', 'classic', null).colors),
+    dark: build(resolvePalette('dark', 'classic', null).colors),
+  };
+  const built = new Map<string, T>();
+
+  return {
+    ...fixed,
+    resolve(theme) {
+      if (theme.key === classicKey(theme.name)) {
+        return fixed[theme.name];
+      }
+
+      let value = built.get(theme.key);
+      if (value === undefined) {
+        value = build(theme.colors);
+        built.set(theme.key, value);
+      }
+
+      return value;
+    },
+  };
+}
 
 type NamedStyles = Record<string, ViewStyle | TextStyle | ImageStyle>;
 
@@ -91,36 +144,42 @@ type NamedStyles = Record<string, ViewStyle | TextStyle | ImageStyle>;
  * S'écrit exactement là où vivait le `StyleSheet.create` d'avant — en bas de
  * fichier — et se lit par `useStyles()` dans chaque composant qui s'en sert.
  */
-export function themed<T extends NamedStyles>(build: (c: ColorSet) => T): Themed<T> {
-  return {
-    light: StyleSheet.create(build(light)),
-    dark: StyleSheet.create(build(dark)),
-  };
+export function themed<T extends NamedStyles>(build: (c: ThemeColors) => T): Themed<T> {
+  return pair((c) => StyleSheet.create(build(c)));
 }
 
 /**
  * Le pendant de `themed()` pour ce qui n'est pas un style : une table de peaux,
  * une table de teintes, tout ce qui se lit en prop plutôt qu'en `style`.
  */
-export function variants<T>(build: (c: ColorSet) => T): Themed<T> {
-  return { light: build(light), dark: build(dark) };
+export function variants<T>(build: (c: ThemeColors) => T): Themed<T> {
+  return pair(build);
 }
 
-const ThemeContext = createContext<ThemeName>('light');
+const ThemeContext = createContext<ResolvedTheme>(resolvePalette('light', 'classic', null));
 
-/** Le jeu en vigueur, par son nom. */
+/** Le papier en vigueur, par son nom : ce qui décide de la barre de statut. */
 export function useTheme(): ThemeName {
-  return use(ThemeContext);
+  return use(ThemeContext).name;
 }
 
-/** L'un des deux, selon le jeu en vigueur. Un accès de propriété, rien de plus. */
-export function useStyles<T>(pair: Themed<T>): T {
-  return pair[use(ThemeContext)];
+/**
+ * La palette en vigueur. Pour ce qui n'existe que dans l'une des deux — la
+ * bande de la deuxième activité, qui ne dit rien quand toutes les activités
+ * sont à l'encre.
+ */
+export function usePalette(): PalettePreference {
+  return use(ThemeContext).palette;
+}
+
+/** La valeur du thème en vigueur. Un accès de propriété, ou une lecture de cache. */
+export function useStyles<T>(themedValue: Themed<T>): T {
+  return themedValue.resolve(use(ThemeContext));
 }
 
 /** Le jeu de couleurs en vigueur, pour ce qui se lit en JSX — une prop, un `fill`. */
-export function useColors(): ColorSet {
-  return use(ThemeContext) === 'dark' ? dark : light;
+export function useColors(): ThemeColors {
+  return use(ThemeContext).colors;
 }
 
 /**
@@ -154,50 +213,108 @@ export function resolveTheme(
    que `session/rest.ts`.
    -------------------------------------------------------------------------- */
 
-let preference: ThemePreference | null = null;
+/** Ce que le magasin tient : les deux réglages, et les couleurs du compte. */
+type ThemeSnapshot = {
+  theme: ThemePreference;
+  palette: PalettePreference;
+  activityColors: ActivityColors | null;
+};
+
+let snapshot: ThemeSnapshot | null = null;
 const listeners = new Set<() => void>();
 
-function readPreference(): ThemePreference {
-  if (preference === null) {
+function readSnapshot(): ThemeSnapshot {
+  if (snapshot === null) {
     try {
-      preference = getPreferences().theme;
+      const { theme, palette } = getPreferences();
+      snapshot = { theme, palette, activityColors: getActivityColors() };
     } catch {
       // Le fournisseur est monté **au-dessus** du garde de migrations : sur une
-      // base qui n'a pas encore migré, la colonne n'existe pas. On retombe sur
-      // le téléphone — le seul écran concerné est celui qui annonce la panne, et
-      // il n'y a pas de réglage à respecter quand il n'y a pas de réglages.
-      preference = 'system';
+      // base qui n'a pas encore migré, les colonnes n'existent pas. On retombe
+      // sur le téléphone et l'identité — le seul écran concerné est celui qui
+      // annonce la panne, et il n'y a pas de réglage à respecter quand il n'y a
+      // pas de réglages.
+      snapshot = { theme: 'system', palette: 'kadens', activityColors: null };
     }
   }
 
-  return preference;
+  return snapshot;
+}
+
+function publish(next: ThemeSnapshot): void {
+  snapshot = next;
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Relit les couleurs du compte quand `sync_state` bouge.
+ *
+ * Un seul abonnement à la base, posé au premier abonné et retiré au dernier.
+ * Le snapshot ne change d'identité que si la palette a vraiment changé : un pull
+ * réécrit `sync_state` à chaque cycle, et chaque écriture re-rendrait sinon
+ * toute l'app pour rien.
+ */
+let unwatch: (() => void) | null = null;
+
+function refreshActivityColors(): void {
+  const current = readSnapshot();
+  let next: ActivityColors | null;
+
+  try {
+    next = getActivityColors();
+  } catch {
+    return;
+  }
+
+  if (JSON.stringify(next) !== JSON.stringify(current.activityColors)) {
+    publish({ ...current, activityColors: next });
+  }
 }
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
+  unwatch ??= onSyncStateChange(refreshActivityColors);
 
   return () => {
     listeners.delete(listener);
+
+    if (listeners.size === 0) {
+      unwatch?.();
+      unwatch = null;
+    }
   };
 }
 
 /**
- * Change le thème, et le dit.
+ * Change le papier, et le dit.
  *
  * Passe **ici** et non par `patchPreferences` directement : le magasin doit être
  * notifié, sans quoi l'app garderait son papier jusqu'au prochain lancement.
  */
 export function setThemePreference(next: ThemePreference): void {
   patchPreferences({ theme: next });
-  preference = next;
-  listeners.forEach((listener) => listener());
+  publish({ ...readSnapshot(), theme: next });
+}
+
+/**
+ * Choisit l'un des quatre thèmes des réglages : une palette et un papier, en un
+ * seul geste (une seule notification, donc un seul re-rendu de l'app).
+ */
+export function setThemeChoice(palette: PalettePreference, theme: ThemePreference): void {
+  patchPreferences({ palette, theme });
+  publish({ ...readSnapshot(), palette, theme });
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const stored = useSyncExternalStore(subscribe, readPreference, readPreference);
+  const stored = useSyncExternalStore(subscribe, readSnapshot, readSnapshot);
   const system = useColorScheme();
+  const theme = resolvePalette(
+    resolveTheme(stored.theme, system),
+    stored.palette,
+    stored.activityColors,
+  );
 
-  return <ThemeContext value={resolveTheme(stored, system)}>{children}</ThemeContext>;
+  return <ThemeContext value={theme}>{children}</ThemeContext>;
 }
 
 /**

@@ -51,7 +51,16 @@ import {
   type DayWorkout,
   type StripDay,
 } from '@/session';
-import { layout, space, text, themed, useColors, useReducedMotion, useStyles } from '@/theme';
+import {
+  layout,
+  space,
+  text,
+  themed,
+  useColors,
+  useReducedMotion,
+  useStyles,
+  type ThemeColors,
+} from '@/theme';
 
 /**
  * Écran « Aujourd'hui » (KL-28) — la porte d'entrée de l'app.
@@ -430,6 +439,18 @@ function DayRail({
   );
 }
 
+/**
+ * La couleur d'un segment : la teinte qui **marque** de l'activité (`ink`), pas
+ * son aplat — en Classique, l'aplat est le fond même de la case. L'encre passe à
+ * l'encre inverse sur le jour choisi, qui est lui-même à l'encre : c'est le cas
+ * d'une séance sans activité connue, et de toutes en Classique.
+ */
+function markColor(colors: ThemeColors, mark: ActivityType | null, active: boolean): string {
+  const ink = mark === null ? colors.text : activityPaint(colors, mark).ink;
+
+  return active && ink === colors.text ? colors.onInk : ink;
+}
+
 function clampIndex(index: number, last: number): number {
   return Math.min(last, Math.max(0, index));
 }
@@ -451,17 +472,7 @@ function DayMarks({ marks, active }: { marks: (ActivityType | null)[]; active: b
       {marks.map((mark, index) => (
         <View
           key={index}
-          style={[
-            styles.dayMark,
-            {
-              backgroundColor:
-                mark !== null
-                  ? activityPaint(colors, mark).fill
-                  : active
-                    ? colors.onInk
-                    : colors.text,
-            },
-          ]}
+          style={[styles.dayMark, { backgroundColor: markColor(colors, mark, active) }]}
         />
       ))}
     </View>

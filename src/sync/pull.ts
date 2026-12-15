@@ -113,6 +113,10 @@ export function applyBootstrap(payload: BootstrapPayload): PullReport {
       // `ON CONFLICT DO UPDATE`, où il ne veut rien dire ; le français est le
       // même défaut que la colonne serveur.
       exerciseLanguage: payload.exerciseLanguage ?? DEFAULT_LANGUAGE,
+      // La palette ne s'écrit que si le serveur l'a envoyée : un serveur pas
+      // encore à jour répond sans, et l'effacer ferait retomber les thèmes
+      // Kadens sur le défaut à chaque pull.
+      ...(payload.activityColors === undefined ? {} : { activityColors: payload.activityColors }),
       windowFrom: payload.window.from,
       windowTo: payload.window.to,
       lastPulledAt: nowIso(),

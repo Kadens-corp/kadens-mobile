@@ -19,16 +19,19 @@
  * activité → token écrite une fois, ici.
  *
  * Ce qui s'écrit sur l'aplat passe par `on` (`onActivity`) : blanc de jour, encre
- * de nuit, où les aplats remontent en luminosité. Le mobile ne reçoit que la
- * palette par défaut : les couleurs personnalisées du lecteur ne vivent que sur
- * le site.
+ * de nuit, où les aplats remontent en luminosité ; l'encre du texte en
+ * Classique, où l'aplat est le fond des blocs. Ce qui **marque** sur le papier
+ * (rail, barre) prend `ink`, jamais `fill`. Les couleurs personnalisées
+ * du lecteur arrivent par le bootstrap et ne peignent que les thèmes « Kadens »
+ * (`theme/palette.ts`, qui les remonte de nuit et garde le plancher AA) ; ce
+ * module n'en sait rien, il lit des tokens.
  */
 
 import { useMemo } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ActivityType } from '@/db';
-import { space, text, useColors, type ColorSet } from '@/theme';
+import { space, text, useColors, usePalette, type ColorSet, type ThemeColors } from '@/theme';
 import { Icon, type IconName } from './Icon';
 
 /** Le dessin de chaque activité, celui du macro web `activity.icon()`. */
@@ -47,7 +50,10 @@ export type ActivityPaint = {
   fill: string;
   /** Le voile : le fond de l'exercice courant, la piste d'une jauge. */
   tint: string;
-  /** La teinte **qui écrit** sur papier : un sur-titre, un libellé. */
+  /**
+   * La teinte **qui écrit ou marque** sur papier : un sur-titre, un rail, une
+   * barre. C'est l'aplat en Kadens, l'encre en Classique, où l'aplat est blanc.
+   */
   ink: string;
   /** L'encre posée **sur l'aplat**. */
   on: string;
@@ -88,15 +94,15 @@ function tokensOf(
  * Pure, pour les tables construites hors rendu ; les composants passent par
  * `useActivityPaint`.
  */
-export function activityPaint(c: ColorSet, activity: ActivityType | null): ActivityPaint {
+export function activityPaint(c: ThemeColors, activity: ActivityType | null): ActivityPaint {
   if (activity === null) {
     return {
-      fill: c.surfaceInk,
+      fill: c.paintNeutral,
       tint: c.fill,
       ink: c.text,
-      on: c.onInk,
-      line: c.borderOnInkStrong,
-      deep: c.surfaceInk,
+      on: c.onPaintNeutral,
+      line: c.paintLine,
+      deep: c.paintNeutralDeep,
     };
   }
 
@@ -105,10 +111,11 @@ export function activityPaint(c: ColorSet, activity: ActivityType | null): Activ
   return {
     ...tokens,
     on: c.onActivity,
-    line: c.borderOnInkStrong,
+    line: c.paintLine,
     // Le `color-mix(… var(--act) 82%, var(--color-shade))` du web, calculé ici :
-    // React Native ne mélange pas les couleurs.
-    deep: mix(tokens.fill, c.shade, 0.82),
+    // React Native ne mélange pas les couleurs. En Classique, l'aplat est le
+    // neutre, et son aplat foncé le sien.
+    deep: tokens.fill === c.paintNeutral ? c.paintNeutralDeep : mix(tokens.fill, c.shade, 0.82),
   };
 }
 
@@ -133,8 +140,11 @@ export function ActivityBand({
   style?: StyleProp<ViewStyle>;
 }) {
   const paint = useActivityPaint(activity);
+  // En Classique, toutes les activités sont à l'encre : la bande prolongerait
+  // l'aplat sans rien dire. La deuxième activité se lit à son icône et à son nom.
+  const classic = usePalette() === 'classic';
 
-  if (activity === null) {
+  if (activity === null || classic) {
     return null;
   }
 

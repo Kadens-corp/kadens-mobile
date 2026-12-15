@@ -37,6 +37,7 @@ export const DEFAULT_PREFERENCES: Omit<PreferenceRow, 'id'> = {
   autoRest: true,
   silhouette: 'male',
   theme: 'system',
+  palette: 'kadens',
 };
 
 /** Les réglages, ou leurs valeurs par défaut tant que rien n'a été touché. */
@@ -50,6 +51,7 @@ export function getPreferences(): Omit<PreferenceRow, 'id'> {
         autoRest: row.autoRest,
         silhouette: row.silhouette,
         theme: row.theme,
+        palette: row.palette,
       }
     : DEFAULT_PREFERENCES;
 }

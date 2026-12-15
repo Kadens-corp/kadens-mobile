@@ -73,7 +73,7 @@ const SKINS = variants((c) => ({
       border: c.borderPill,
     },
     missed: {
-      label: c.primaryOnTint,
+      label: c.statusMissedText,
       dot: c.statusMissed,
       bg: 'transparent',
       border: c.borderPill,
