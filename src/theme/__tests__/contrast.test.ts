@@ -38,9 +38,14 @@
  * l'aura jamais, puisque c'est du contenu de page.
  *
  * Le rang catégoriel (`cat1..cat4`) n'y est pas non plus. Une échelle de gris qui
- * code cinq activités a forcément des membres pâles ; ils sont toujours doublés
+ * code des catégories a forcément des membres pâles ; ils sont toujours doublés
  * du mot qu'ils qualifient (le libellé de la pilule), donc jamais seuls porteurs
  * du sens.
+ *
+ * Les voiles d'activité (`activity*Tint`) n'y sont pas non plus, et c'est un
+ * choix de mise en page (#19) : de nuit, ils ne tiennent que 3,8:1 avec l'encre
+ * secondaire. Rien n'écrit donc dessus — l'exercice courant garde son fond gris,
+ * seul son rail prend la couleur. Ils restent des pistes de jauge.
  */
 
 import { AA_LARGE, AA_TEXT, contrastRatio, isLargeText } from '@/test/contrast';
@@ -55,6 +60,25 @@ type InkCase = {
   role: TextRole;
   where: string;
 };
+
+/** Les six aplats d'activité (#19), et les six teintes qui écrivent. */
+const ACTIVITY_FILLS = [
+  'activityGym',
+  'activityRun',
+  'activitySwim',
+  'activityBike',
+  'activityMobility',
+  'activityOther',
+] as const satisfies readonly ColorToken[];
+
+const ACTIVITY_INKS = [
+  'activityGymText',
+  'activityRunText',
+  'activitySwimText',
+  'activityBikeText',
+  'activityMobilityText',
+  'activityOtherText',
+] as const satisfies readonly ColorToken[];
 
 /**
  * Les couples que l'app pose. Ordre de lecture : le socle, puis l'écran de
@@ -191,6 +215,31 @@ const INK: InkCase[] = [
   { ink: 'textSecondary', on: 'bg', role: 'numericMinor', where: '« / 10 » de la difficulté' },
   { ink: 'primaryOnTint', on: 'bg', role: 'sectionTitle', where: 'palier de difficulté retenu' },
   { ink: 'textSecondary', on: 'bg', role: 'eyebrow', where: "chiffre sous une marche d'escalier" },
+
+  // La palette d'activité (#19). Tout ce qui s'écrit sur un aplat passe par
+  // `onActivity`, au plus petit corps qui s'y pose (le sur-titre mono) ; la
+  // teinte qui écrit (`-Text`) se lit sur le papier de la barre basse.
+  ...ACTIVITY_FILLS.flatMap((fill): InkCase[] => [
+    { ink: 'onActivity', on: fill, role: 'eyebrow', where: `sur-titre sur l'aplat ${fill}` },
+    { ink: 'onActivity', on: fill, role: 'captionStrong', where: `mention sur l'aplat ${fill}` },
+  ]),
+  ...ACTIVITY_INKS.map((ink): InkCase => ({
+    ink,
+    on: 'surfaceRaised',
+    role: 'eyebrow',
+    where: 'sur-titre de la cible, barre basse',
+  })),
+  // L'aplat neutre, quand rien ne dit l'activité : l'encre inversée.
+  { ink: 'onInk', on: 'surfaceInk', role: 'captionStrong', where: "mention sur l'aplat neutre" },
+  // La pastille « Faite » : pleine de l'encre de l'aplat, écrite au vert du statut.
+  { ink: 'statusDone', on: 'onActivity', role: 'eyebrow', where: 'pastille « Faite », en tête' },
+  { ink: 'statusDone', on: 'onInk', role: 'eyebrow', where: 'pastille « Faite », aplat neutre' },
+  // Le compte de la semaine, sur l'aplat de la salle.
+  { ink: 'onActivity', on: 'activityGym', role: 'kpi', where: 'séances de muscu, historique' },
+  // La carte des records, sur le voile rouge.
+  { ink: 'textSecondary', on: 'primaryTint', role: 'caption', where: "légende d'un record" },
+  { ink: 'primaryOnTint', on: 'primaryTint', role: 'numericMinor', where: "gain d'un record" },
+  { ink: 'text', on: 'primaryTint', role: 'sectionTitle', where: 'titre « Records battus »' },
 ];
 
 /**
@@ -215,6 +264,16 @@ const SHAPES: { color: ColorToken; on: ColorToken; where: string }[] = [
   { color: 'text', on: 'surfaceRaised', where: 'bonhomme de forme retenu' },
   // Le filet qui désigne la marche retenue, sur le papier de la page.
   { color: 'text', on: 'bg', where: "filet de la marche d'escalier retenue" },
+  // La case cochée est verte depuis #19, sa coche à l'encre de l'aplat dessus.
+  { color: 'statusDone', on: 'surfaceRaised', where: "case d'une série cochée (#19)" },
+  { color: 'statusDone', on: 'fill', where: 'case cochée, sur la ligne appuyée' },
+  { color: 'onActivity', on: 'statusDone', where: 'coche dans la case' },
+  // L'icône d'une activité, sur son aplat et sur sa zone foncée.
+  ...ACTIVITY_FILLS.map((fill) => ({
+    color: 'onActivity' as const,
+    on: fill,
+    where: `icône sur l'aplat ${fill}`,
+  })),
 ];
 
 /**

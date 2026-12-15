@@ -63,6 +63,24 @@ export function duration(seconds: number): string {
 }
 
 /**
+ * Secondes → « 1h58 », ou « 45 min » sous l'heure. La durée d'une séance entière.
+ *
+ * Pas de secondes : à cette échelle elles ne disent rien, et `duration()` les
+ * rendait en `h:mm:ss`, qu'on lisait comme des minutes (« 118:33:50 »). Les
+ * minutes sont tronquées, pas arrondies, comme dans `duration()`.
+ */
+export function hoursMinutes(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  if (hours > 0) {
+    return `${hours}h${String(minutes).padStart(2, '0')}`;
+  }
+
+  return `${minutes} min`;
+}
+
+/**
  * L'effort d'une série : ce qu'elle demande de faire, charge exclue.
  *
  * Les répétitions priment sur la durée quand les deux sont là — le modèle du

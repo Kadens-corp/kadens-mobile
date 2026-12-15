@@ -103,6 +103,47 @@ const ICONS = {
     { x: 14, y: 3, width: 5, height: 18, rx: 1 },
     { x: 5, y: 3, width: 5, height: 18, rx: 1 },
   ],
+  /** Coché : la séance faite, dans la liste et sur l'en-tête de clôture (#19). */
+  check: [{ d: 'M20 6L9 17l-5-5' }],
+
+  // --- Les activités (#19) ------------------------------------------------
+  //
+  // Le couple icône/activité est celui du macro web `activity.icon()`
+  // (`templates/components/_activity.html.twig`), qui en est la source : une
+  // activité se lit par son icône, toujours présente, avant sa couleur.
+
+  /** Salle de sport. */
+  dumbbell: [
+    {
+      d: 'M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829zM2.5 21.5l1.4-1.4M20.1 3.9l1.4-1.4M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829zM9.6 14.4l4.8-4.8',
+    },
+  ],
+  /** Course à pied. */
+  footprints: [
+    {
+      d: 'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0m16 4v-2.38c0-2.12 1.03-3.12 1-5.62c-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0m-4-3h4M4 13h4',
+    },
+  ],
+  /** Natation. */
+  waves: [
+    {
+      d: 'M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1c2.5 0 2.5-2 5-2c2.6 0 2.4 2 5 2c2.5 0 2.5-2 5-2c1.3 0 1.9.5 2.5 1',
+    },
+  ],
+  /** Cyclisme. */
+  bike: [
+    { cx: 18.5, cy: 17.5, r: 3.5 },
+    { cx: 5.5, cy: 17.5, r: 3.5 },
+    { cx: 15, cy: 5, r: 1 },
+    { d: 'M12 17.5V14l-3-3l4-3l2 3h2' },
+  ],
+  /** Mobilité. */
+  'person-standing': [{ cx: 12, cy: 5, r: 1 }, { d: 'm9 20l3-6l3 6M6 8l6 2l6-2m-6 2v4' }],
+  /** Autre activité. */
+  'circle-dot': [
+    { cx: 12, cy: 12, r: 10 },
+    { cx: 12, cy: 12, r: 1 },
+  ],
 } as const satisfies Record<string, readonly Shape[]>;
 
 export type IconName = keyof typeof ICONS;

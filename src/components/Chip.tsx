@@ -10,10 +10,9 @@
  *
  * - `tone` — un **statut** (fait, prévu, manqué) ou l'accent. Ce sont les seuls
  *   cas où la couleur parle ; `missed` est rouge parce que le rouge dit l'échec.
- * - `rank` — un **rang catégoriel** (activité, région, rôle de bloc), rendu par
- *   un filet gauche dans l'échelle de gris. Jamais une teinte inventée : c'est
- *   ce qui permet de coder cinq activités là où une palette n'en tenait que
- *   deux.
+ * - `rank` — un **rang catégoriel** (région, rôle de bloc), rendu par un filet
+ *   gauche dans l'échelle de gris. Jamais une teinte inventée. L'activité n'en
+ *   est plus une depuis #19 : elle a sa palette, et son badge (`ActivityBadge`).
  */
 
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';

@@ -172,6 +172,28 @@ export const text = {
    */
   pageName: role({ stack: 'body', weight: '600', size: 22, leading: 1.15 }),
 
+  /**
+   * Le nom de la séance **en aplat d'activité** (#19) : la carte du jour et la
+   * tête de la séance pas encore commencée. Un nom saisi, donc Barlow en casse
+   * normale (règle 4), au pas d'un titre : c'est lui que l'aplat met en avant.
+   */
+  heroName: role({ stack: 'body', weight: '600', size: 32, leading: 1.08, tracking: -0.01 }),
+
+  /**
+   * Un chiffre de l'aplat (exercices, séries, durée de la clôture). Un cran sous
+   * `kpi` : trois tiennent sur une ligne de 390 points.
+   */
+  heroFigure: role({ stack: 'display', weight: '700', size: 34, leading: 1, tabular: true }),
+
+  /**
+   * Un chiffre de la tête de clôture : quatre sur une rangée de 320 points, donc
+   * deux crans sous `heroFigure`. Reste du grand texte au sens d'AA (gras, 26).
+   */
+  heroStat: role({ stack: 'display', weight: '700', size: 26, leading: 1, tabular: true }),
+
+  /** Une mention appuyée : la légende d'un chiffre, l'activité nommée sous un nom de séance. */
+  captionStrong: role({ stack: 'body', weight: '500', size: 13, leading: 1.35 }),
+
   /** Nom saisi : exercice, séance, plan, athlète. Jamais de capitales forcées. */
   name: role({ stack: 'body', weight: '600', size: 17, leading: 1.25 }),
 
