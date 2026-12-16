@@ -11,6 +11,8 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+## [1.8.0] - 2026-12-16
+
 ### Ajouté
 
 - **Quatre thèmes** dans les réglages : Kadens clair, Kadens sombre, Classique
@@ -384,7 +386,8 @@ Première version publiée.
 - Bandeau de mise à jour signalant une version plus récente.
 - Chaîne de build : APK de release signé, publié en GitHub Release sur tag.
 
-[Non publié]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.7.1...HEAD
+[Non publié]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.5.0...v1.6.0
