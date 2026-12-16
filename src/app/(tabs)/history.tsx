@@ -27,7 +27,7 @@ import {
   type WeekGlance,
 } from '@/session';
 import type { ActivityType } from '@/db';
-import { space, text, themed, usePalette, useStyles } from '@/theme';
+import { space, text, themed, useColors, usePalette, useStyles } from '@/theme';
 
 /**
  * Écran « Historique » (KL-37) — la deuxième entrée de la barre basse.
@@ -167,13 +167,21 @@ function WeekCard({ glance }: { glance: WeekGlance }) {
  * et une colonne de « Voir la séance » répétés ne disait rien de plus que la
  * ligne elle-même.
  *
- * **L'état se dit sans la couleur.** Faite : une coche. Manquée : la pastille
+ * **L'état se dit sans la couleur.** Faite : une coche dans une pastille carrée
+ * (`doneBadge`), calée comme « Manquée » : une coche nue au bord de l'aplat
+ * flottait hors de la ligne. En Kadens, la coche prend l'accent (la couleur de
+ * la salle, `activityGym`) plutôt que le vert du « fait », qui jurait sur
+ * l'encre de nuit ; le contraste est celui de `onActivity` sur `activityGym`,
+ * déjà tenu (`doneBadge` vaut `onActivity` en Kadens). En Classique, la
+ * pastille reste pleine de vert sous l'encre inverse. Manquée : la pastille
  * écrite en rouge (l'échec, règle 2) sur un aplat assombri — la hachure du
  * calendrier web, que React Native ne dessine pas. Ni l'un ni l'autre : rien,
  * la séance a été rouverte ici et s'annonce dans son libellé.
  */
 function PastRow({ workout }: { workout: DayWorkout }) {
   const styles = useStyles(sheets);
+  const colors = useColors();
+  const doneInk = usePalette() === 'classic' ? colors.onDoneBadge : colors.activityGym;
   const state = workoutStateLabel(workout);
   const [dominant = null, second = null] = workout.activities;
   const paint = useActivityPaint(dominant);
@@ -222,8 +230,8 @@ function PastRow({ workout }: { workout: DayWorkout }) {
             <Text style={styles.missedLabel}>{state.label}</Text>
           </View>
         ) : state.done ? (
-          <View style={styles.rowState}>
-            <Icon name="check" size={20} color={paint.on} />
+          <View style={styles.done}>
+            <Icon name="check" size={16} color={doneInk} />
           </View>
         ) : (
           <View style={styles.rowState} />
@@ -331,6 +339,14 @@ const sheets = themed((c) => ({
     paddingVertical: space[1],
     paddingHorizontal: space[3],
     backgroundColor: c.surfaceRaised,
+  },
+  done: {
+    width: 28,
+    height: 28,
+    marginRight: space[5],
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.doneBadge,
   },
   missedLabel: { ...text.eyebrow, color: c.statusMissedText },
   weekTitle: { ...text.action, flexShrink: 0 },
