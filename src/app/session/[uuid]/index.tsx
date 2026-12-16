@@ -14,6 +14,9 @@ import ReorderableList, { useReorderableDrag } from 'react-native-reorderable-li
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  ActivityBadge,
+  ActivityList,
+  ActivityMark,
   Button,
   Chip,
   duration,
@@ -23,15 +26,19 @@ import {
   FilterChip,
   gainLabel,
   Header,
+  Hero,
+  HeroBadge,
+  HeroFigures,
+  HeroStatusShade,
   Icon,
   NumberStepper,
   prefetchExerciseImages,
   setEffort,
   setEffortParts,
   Sheet,
+  useActivityPaint,
   weight,
   weightParts,
-  type ChipRank,
   type Measure as MeasureParts,
 } from '@/components';
 import {
@@ -47,6 +54,7 @@ import {
   checkSet,
   dayOffset,
   deleteSet,
+  exerciseActivity,
   exerciseIdOf,
   EXTRAS_LANE,
   findExercise,
@@ -88,6 +96,7 @@ import {
   usePreferences,
   useRestActive,
   useRestTimer,
+  useSessionActivities,
   useSessionHistory,
   useSessionProgram,
   useSessionSetups,
@@ -97,6 +106,7 @@ import {
   useWorkoutPendingSync,
   withDraftSets,
   withPlannedOverrides,
+  type ActivityBook,
   type ExerciseRef,
   type LoggedSetValues,
   type SessionBlock,
@@ -275,6 +285,10 @@ export default function SessionScreen() {
   // brouillons : ils ne changent pas la liste des exercices, et la série annoncée
   // d'un exercice hors programme en a besoin pour naître (sa dernière exécution).
   const history = useSessionHistory(base);
+  // De quoi la séance est faite (#19) : sa couleur, celle de chaque exercice.
+  // Lue sur le déroulé de base — les brouillons n'ajoutent aucun exercice.
+  const { book: activityBook, activities } = useSessionActivities(base);
+  const dominant = activities[0] ?? null;
   // L'ordre compte : les corrections se posent **après** les brouillons, la série
   // annoncée n'existant pas avant d'être projetée — et c'est justement une de
   // celles qu'on veut pouvoir corriger avant de la faire. Les brouillons les
@@ -675,60 +689,57 @@ export default function SessionScreen() {
   const instruction = workout.planInstruction;
   const instructionInBand = instruction !== null && running;
 
+  // La grande tête défile dès qu'elle n'est pas la tête compacte d'une séance
+  // en cours : fixe, elle prenait près de la moitié de l'écran à la relecture.
+  // Le rangement la garde fixe, il remplace la page qui la porterait.
+  const fixedHero = running || reordering;
+  const hero = (
+    <SessionHero
+      title={workout.title ?? 'Séance libre'}
+      eyebrow={[workout.plan?.title, longDate(workout.date)].filter(Boolean).join(' · ')}
+      activities={activities}
+      running={running}
+      closed={closed}
+      pendingSync={pendingSync}
+      exercises={workout.programDigest?.exercises ?? exerciseCount(program)}
+      workingSets={workout.programDigest?.workingSets ?? 0}
+      done={program.done}
+      total={program.total}
+      scrolls={!fixedHero}
+      onBack={() => router.back()}
+    />
+  );
+
   return (
     <View style={styles.screen}>
-      {/* Le titre de l'écran **est** le nom de la séance : « SÉANCE » en pas de
-          30 nommait ce qu'on venait d'ouvrir, et le vrai nom se lisait plus bas,
-          plus petit, dans la bande. Deux étages pour une seule information, en
-          haut de l'écran où la place se paie en séries visibles — d'où aussi le
-          `compact`, qui remonte les pastilles sur la ligne du retour. L'état
-          (« En cours », « Terminée ») reste dit par la pastille, qui le disait
-          déjà. */}
-      <Header
-        compact
-        eyebrow={longDate(workout.date)}
-        title={workout.title ?? 'Séance libre'}
-        titleRole="name"
-        onBack={() => router.back()}
-        right={
-          <>
-            {pendingSync ? <Chip label="À synchroniser" /> : null}
-            {closed ? (
-              <Chip label="Terminée" tone="done" dot />
-            ) : running ? (
-              <Chip label="En cours" tone="planned" dot />
-            ) : null}
-          </>
-        }
-      />
+      {/* La tête de la séance, en aplat de son activité (#19). Son titre **est**
+          le nom de la séance : « SÉANCE » nommait ce qu'on venait d'ouvrir.
+          Pendant la séance, elle se resserre au nom et à l'avancement, et reste
+          fixe : la hauteur y est la ressource rare, ce que la tête prend, elle le
+          prend à la série qu'on fait. Avant et après, elle présente la séance en
+          grand et **défile** avec la page (voir `scrollingHero`) ; seule la zone
+          de la barre d'état reste peinte. */}
+      {fixedHero ? hero : <HeroStatusShade activity={dominant} />}
 
-      {/* La bande de tête ne défile pas : la progression doit rester lisible au
-          milieu du douzième exercice, c'est tout l'intérêt de l'afficher. Elle
-          ne porte plus que ce qui n'est pas déjà en tête, et disparaît quand il
-          ne lui reste rien — un liseré vide sous l'en-tête n'est pas une bande,
-          c'est une marge. */}
-      {workout.plan || program.total > 0 || instructionInBand ? (
+      {/* La consigne de case, une fois la séance ouverte : une ligne fixe sous
+          la tête, parce que la page défile alors jusqu'à la série courante,
+          loin de son début. Avant, elle se lit en entier en tête de page. */}
+      {instructionInBand ? (
         <View style={styles.summary}>
-          {workout.plan ? <Text style={styles.caption}>{workout.plan.title}</Text> : null}
           {/* Une ligne, pas le texte entier : la place de la bande se paie en
               séries visibles. L'appui ouvre la consigne complète. */}
-          {instructionInBand ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Consigne du plan : ${instruction}`}
-              accessibilityHint="Lire la consigne en entier"
-              onPress={() => setInstructionOpen(true)}
-              style={styles.instructionRow}
-            >
-              <Text style={styles.instructionLabel}>Consigne</Text>
-              <Text style={styles.instructionLine} numberOfLines={1}>
-                {instruction}
-              </Text>
-            </Pressable>
-          ) : null}
-          {/* Rien à mesurer sur une séance sans programme : « 0 / 0 » n'est pas une
-              progression, c'est une case vide de plus. */}
-          {program.total > 0 ? <Progress done={program.done} total={program.total} /> : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Consigne du plan : ${instruction}`}
+            accessibilityHint="Lire la consigne en entier"
+            onPress={() => setInstructionOpen(true)}
+            style={styles.instructionRow}
+          >
+            <Text style={styles.instructionLabel}>Consigne</Text>
+            <Text style={styles.instructionLine} numberOfLines={1}>
+              {instruction}
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -773,6 +784,8 @@ export default function SessionScreen() {
                 : { paddingBottom: space[13] + insets.bottom },
             ]}
           >
+            {fixedHero ? null : <View style={styles.scrollingHero}>{hero}</View>}
+
             {/* Le bouton de démarrage n'est plus ici mais dans la barre basse : on
               arrive sur cet écran pour **lire** ce qu'il y a à faire (« Voir la
               séance », écran « Aujourd'hui »), on déroule, et l'action reste au
@@ -818,6 +831,7 @@ export default function SessionScreen() {
                   key={block.key}
                   block={block}
                   editable={running}
+                  activityBook={activityBook}
                   history={history}
                   setups={setups}
                   images={images}
@@ -863,6 +877,7 @@ export default function SessionScreen() {
                     key={group.key}
                     group={group}
                     editable={running}
+                    activityBook={activityBook}
                     history={history}
                     setups={setups}
                     images={images}
@@ -966,6 +981,7 @@ export default function SessionScreen() {
         <ArrangeDock onHeight={setDockHeight} onDone={() => setReordering(false)} />
       ) : running || resting || startable ? (
         <SessionDock
+          activity={dominant}
           resting={resting}
           target={target}
           startable={startable}
@@ -1054,23 +1070,136 @@ type PickerTarget = { mode: 'add' } | { mode: 'replace'; exerciseKey: string };
  * un exercice sauté sort du compte, puisqu'il est réglé. Un exercice **hors
  * programme** n'y entre pas non plus : il ne réclame rien.
  */
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({
+  done,
+  total,
+  activity,
+}: {
+  done: number;
+  total: number;
+  activity: ActivityType | null;
+}) {
   const styles = useStyles(sheets);
+  const paint = useActivityPaint(activity);
   const ratio = total > 0 ? done / total : 0;
 
   return (
     <View
       accessibilityRole="progressbar"
+      accessibilityLabel="Séries faites"
       accessibilityValue={{ min: 0, max: total, now: done }}
       style={styles.progress}
     >
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%` }]} />
+      {/* Sur l'aplat, la piste est son filet et le plein son encre : le rouge
+          dit l'action à faire et l'échec, pas l'avancement. */}
+      <View style={[styles.progressTrack, { backgroundColor: paint.line }]}>
+        <View
+          style={[
+            styles.progressFill,
+            { width: `${Math.round(ratio * 100)}%`, backgroundColor: paint.on },
+          ]}
+        />
       </View>
-      <Text style={styles.progressLabel}>
-        {done} / {total} série{total > 1 ? 's' : ''}
+      <Text style={[styles.progressLabel, { color: paint.on }]}>
+        {done} / {total}
       </Text>
     </View>
+  );
+}
+
+/**
+ * La tête de la séance, en aplat de son activité dominante (#19).
+ *
+ * **Deux hauteurs.** Avant de commencer (et à la relecture), elle présente la
+ * séance comme la carte du jour qu'on vient de toucher : plan et date, nom en
+ * grand, activités, ce que le programme annonce. Une fois la séance ouverte,
+ * elle se réduit au nom et à l'avancement : chaque point qu'elle garde est une
+ * série de moins à l'écran, téléphone posé au sol.
+ */
+function SessionHero({
+  title,
+  eyebrow,
+  activities,
+  running,
+  closed,
+  pendingSync,
+  exercises,
+  workingSets,
+  done,
+  total,
+  scrolls,
+  onBack,
+}: {
+  title: string;
+  eyebrow: string;
+  activities: ActivityType[];
+  running: boolean;
+  closed: boolean;
+  pendingSync: boolean;
+  exercises: number;
+  workingSets: number;
+  done: number;
+  total: number;
+  /** La tête défile avec la page (`Hero scrolls`). */
+  scrolls: boolean;
+  onBack: () => void;
+}) {
+  const styles = useStyles(sheets);
+  const dominant = activities[0] ?? null;
+  const paint = useActivityPaint(dominant);
+  const on = { color: paint.on };
+  const figures = [
+    ...(exercises > 0
+      ? [{ value: String(exercises), label: `exercice${exercises > 1 ? 's' : ''}` }]
+      : []),
+    ...(workingSets > 0
+      ? [{ value: String(workingSets), label: `série${workingSets > 1 ? 's' : ''}` }]
+      : []),
+  ];
+
+  return (
+    <Hero
+      activities={activities}
+      onBack={onBack}
+      scrolls={scrolls}
+      badge={
+        <>
+          {pendingSync ? <HeroBadge label="À synchroniser" activity={dominant} /> : null}
+          {closed ? (
+            <HeroBadge label="Faite" activity={dominant} done />
+          ) : (
+            <HeroBadge label={running ? 'En cours' : 'Prévue'} activity={dominant} />
+          )}
+        </>
+      }
+    >
+      {running ? (
+        <View style={styles.heroLive}>
+          {/* Un nom saisi : Barlow, casse normale (règle 4). */}
+          <Text style={[styles.heroLiveName, on]} numberOfLines={2}>
+            {title}
+          </Text>
+          {/* Rien à mesurer sur une séance sans programme : « 0 / 0 » n'est
+              pas une progression, c'est une case vide de plus. */}
+          {total > 0 ? <Progress done={done} total={total} activity={dominant} /> : null}
+        </View>
+      ) : (
+        <View style={styles.heroIntro}>
+          {eyebrow !== '' ? (
+            <Text style={[styles.heroEyebrow, on]} numberOfLines={2}>
+              {eyebrow}
+            </Text>
+          ) : null}
+          <Text accessibilityRole="header" style={[styles.heroName, on]}>
+            {title}
+          </Text>
+          {activities.length > 0 ? (
+            <ActivityList activities={activities} color={paint.on} labelOf={activityLabel} />
+          ) : null}
+          {figures.length > 0 ? <HeroFigures activity={dominant} items={figures} /> : null}
+        </View>
+      )}
+    </Hero>
   );
 }
 
@@ -1099,6 +1228,7 @@ function Progress({ done, total }: { done: number; total: number }) {
  * clôture serait une cible de plus pour rien.
  */
 function SessionDock({
+  activity,
   resting,
   target,
   startable,
@@ -1110,6 +1240,8 @@ function SessionDock({
   onValidate,
   onFinish,
 }: {
+  /** L'activité dominante de la séance : la jauge du repos, le sur-titre de la cible (#19). */
+  activity: ActivityType | null;
   /** Un repos court. Le décompte, lui, ne remonte pas jusqu'ici (`RestStrip`). */
   resting: boolean;
   target: SessionTarget | null;
@@ -1126,6 +1258,7 @@ function SessionDock({
   onFinish: () => void;
 }) {
   const styles = useStyles(sheets);
+  const paint = useActivityPaint(activity);
   // La zone sûre du bas en **rembourrage** (KL-37) : la barre peint sous la
   // barre gestuelle Android au lieu de s'arrêter au-dessus, et ses cibles
   // remontent d'autant.
@@ -1143,7 +1276,7 @@ function SessionDock({
       // mesure la contient, donc le dégagement de la page suit tout seul.
       style={[styles.dock, { paddingBottom: insets.bottom }]}
     >
-      {resting ? <RestStrip /> : null}
+      {resting ? <RestStrip activity={activity} /> : null}
 
       {/* Une séance pas encore commencée n'a qu'un geste, et il est au même
           endroit que la validation qui lui succédera : le pouce ne se rééduque
@@ -1154,6 +1287,7 @@ function SessionDock({
             label="Démarrer la séance"
             size="lg"
             block
+            style={styles.dockWide}
             accessibilityHint="Elle passe en cours : c’est le début du réalisé, et les séries deviennent cochables"
             onPress={onStart}
           />
@@ -1163,7 +1297,7 @@ function SessionDock({
           {target ? (
             <>
               <View style={styles.dockLabels}>
-                <Text style={styles.dockEyebrow} numberOfLines={1}>
+                <Text style={[styles.dockEyebrow, { color: paint.ink }]} numberOfLines={1}>
                   {target.line === null ? 'À faire' : `Série ${target.line.index}`}
                 </Text>
                 <Text style={styles.dockName} numberOfLines={1}>
@@ -1191,6 +1325,7 @@ function SessionDock({
               label="Terminer la séance"
               size="lg"
               block
+              style={styles.dockWide}
               accessibilityHint="Tout est coché. Voir le résumé avant de la déclarer terminée"
               onPress={onFinish}
             />
@@ -1269,8 +1404,9 @@ function AutoRestToggle({ enabled, onToggle }: { enabled: boolean; onToggle: () 
  * lecteur d'écran ; l'étage s'annonce une fois, à son apparition, et se relit à
  * la demande.
  */
-function RestStrip() {
+function RestStrip({ activity }: { activity: ActivityType | null }) {
   const styles = useStyles(sheets);
+  const paint = useActivityPaint(activity);
   // **Le seul composant de l'écran qui bat la seconde.** Le magasin republie à
   // 1 Hz ; c'est ici que ça coûte le moins, et c'est ici que ça se voit. Le
   // modèle est celui d'`Elapsed` sur l'écran de clôture, pour la même raison.
@@ -1286,8 +1422,14 @@ function RestStrip() {
   return (
     <View style={styles.rest}>
       {/* La jauge se vide : ce qui reste de la barre est ce qui reste du repos. */}
-      <View style={styles.restTrack}>
-        <View style={[styles.restFill, { width: `${Math.round(ratio * 100)}%` }]} />
+      {/* À la couleur de la séance (#19), sur son voile. */}
+      <View style={[styles.restTrack, { backgroundColor: paint.tint }]}>
+        <View
+          style={[
+            styles.restFill,
+            { width: `${Math.round(ratio * 100)}%`, backgroundColor: paint.ink },
+          ]}
+        />
       </View>
 
       <View style={styles.restBody}>
@@ -1418,6 +1560,8 @@ function useRevealTarget(targetKey: string | null, { bottomInset }: { bottomInse
 /** Ce que chaque section d'exercice reçoit, et ce qu'elle sait faire remonter. */
 type SectionHandlers = {
   editable: boolean;
+  /** L'activité de chaque exercice (#19) : sa pastille, le rail de l'exercice courant. */
+  activityBook: ActivityBook;
   /**
    * La dernière performance et le record, indexés par identifiant d'exercice
    * (KL-32). Le déroulé entier en reçoit **une seule** copie : une lecture par
@@ -1654,6 +1798,12 @@ function BlockSection({ block, ...handlers }: { block: SessionBlock } & SectionH
  */
 function GroupSection({ group, ...handlers }: { group: SessionGroup } & SectionHandlers) {
   const styles = useStyles(sheets);
+  // Le rail du superset prend la couleur de son activité (#19) : celle du
+  // premier membre, un superset mêlant rarement deux activités.
+  const first = group.exercises[0];
+  const paint = useActivityPaint(
+    first === undefined ? null : exerciseActivity(first, handlers.activityBook),
+  );
   const body = group.exercises.map((exercise) => (
     <ExerciseSection key={exercise.key} exercise={exercise} {...handlers} />
   ));
@@ -1663,7 +1813,7 @@ function GroupSection({ group, ...handlers }: { group: SessionGroup } & SectionH
   }
 
   return (
-    <View style={styles.group}>
+    <View style={[styles.group, { borderLeftColor: paint.ink }]}>
       <Text style={styles.groupHead}>Superset {group.label} · enchaîné sans repos</Text>
       {body}
     </View>
@@ -1674,6 +1824,7 @@ function GroupSection({ group, ...handlers }: { group: SessionGroup } & SectionH
 function ExerciseSection({
   exercise,
   editable,
+  activityBook,
   history,
   setups,
   images,
@@ -1694,6 +1845,8 @@ function ExerciseSection({
   const styles = useStyles(sheets);
   const { prescribed, lines } = exercise;
   const current = targetKey === exercise.key;
+  const activity = exerciseActivity(exercise, activityBook);
+  const paint = useActivityPaint(activity);
   const exerciseId = exerciseIdOf(exercise);
   const past = exerciseId === null ? null : (history.get(exerciseId) ?? null);
   const setup = exerciseId === null ? null : (setups.get(exerciseId) ?? null);
@@ -1736,23 +1889,32 @@ function ExerciseSection({
   const batched = editable && !exercise.skipped && batchesSets(exercise);
 
   return (
-    // La marque de l'exercice courant est un **rail d'encre**, pas un fond : le
-    // fond appuyé dit déjà « série faite » deux lignes plus bas, et l'identité
-    // n'a qu'une couleur, prise par l'action primaire (règle 2).
-    <View ref={current ? targetRef : null} style={[styles.exercise, current && styles.exerciseNow]}>
+    // La marque de l'exercice courant est un **rail** à la couleur de son
+    // activité, sur son voile (#19) : le fond appuyé dit déjà « série faite »
+    // deux lignes plus bas, et le rouge reste à l'action primaire (règle 2).
+    <View
+      ref={current ? targetRef : null}
+      style={[styles.exercise, current && [styles.exerciseNow, { borderLeftColor: paint.ink }]]}
+    >
       <View style={styles.exerciseHead}>
-        {exercise.groupLabel ? <Text style={styles.rank}>{exercise.groupLabel}</Text> : null}
-        <Text style={styles.name}>{exercise.name}</Text>
-        <View style={styles.spacer} />
+        <ActivityMark activity={activity} />
+        {/* Le nom prend **toute** la place que les marques de droite laissent :
+            c'est lui qu'on lit. « Bouclé » passe dessous, sur sa propre ligne —
+            sur la ligne d'en-tête, avec la pastille d'activité, le compteur et
+            « Plus », il ne laissait au nom qu'une colonne d'une syllabe. */}
+        <View style={styles.exerciseTitle}>
+          {exercise.groupLabel ? <Text style={styles.rank}>{exercise.groupLabel}</Text> : null}
+          <Text style={styles.name}>{exercise.name}</Text>
+          {wrapped && !exercise.skipped && exercise.total > 0 ? (
+            <Animated.View style={[styles.wrappedMark, arrivalStyle]}>
+              <Chip label="Bouclé" tone="done" dot />
+            </Animated.View>
+          ) : null}
+        </View>
         {exercise.skipped ? (
           <Chip label="Sauté" />
         ) : exercise.total > 0 ? (
           <>
-            {wrapped ? (
-              <Animated.View style={arrivalStyle}>
-                <Chip label="Bouclé" tone="done" dot />
-              </Animated.View>
-            ) : null}
             {/* Au vert une fois bouclé : c'est le statut « fait », à l'échelle
                 d'un exercice — la pastille le nomme, le compteur le confirme. */}
             <Text style={[styles.exerciseCount, wrapped && styles.exerciseCountWrapped]}>
@@ -2703,7 +2865,9 @@ function SetRow({
             checked && popStyle,
             !checked && !actionable && styles.boxIdle,
           ]}
-        />
+        >
+          {checked ? <Icon name="check" size={18} color={colors.onSetChecked} /> : null}
+        </Animated.View>
       </Pressable>
     </View>
   );
@@ -2787,6 +2951,7 @@ function CardioRow({
   onPress: () => void;
 }) {
   const styles = useStyles(sheets);
+  const colors = useColors();
   const checked = exercise.logged !== null;
   const summary = exercise.prescribed?.summary ?? exercise.name;
 
@@ -2811,7 +2976,9 @@ function CardioRow({
       </Text>
       <View style={styles.spacer} />
       <Text style={styles.caption}>{checked ? 'Fait' : 'À faire'}</Text>
-      <View style={[styles.box, checked && styles.boxChecked, !editable && styles.boxIdle]} />
+      <View style={[styles.box, checked && styles.boxChecked, !editable && styles.boxIdle]}>
+        {checked ? <Icon name="check" size={18} color={colors.onSetChecked} /> : null}
+      </View>
     </Pressable>
   );
 }
@@ -3365,6 +3532,7 @@ function ExercisePicker({
   onClose: () => void;
 }) {
   const styles = useStyles(sheets);
+  const colors = useColors();
   const [term, setTerm] = useState('');
   const [activity, setActivity] = useState<ActivityType | null>(null);
   const [area, setArea] = useState<TargetArea | null>(null);
@@ -3521,14 +3689,18 @@ function ExercisePicker({
               <Text style={styles.name}>{option.name}</Text>
               <View style={styles.spacer} />
               {option.global ? null : <Chip label="Perso" />}
-              {/* L'activité est une **catégorie** : elle se code par son rang dans
-                  l'échelle de gris, jamais par une teinte (règle 2). Elle se lit
-                  surtout quand on parcourt la liste sans avoir rien tapé. */}
-              <Chip label={activityLabel(option.activity)} rank={ACTIVITY_RANKS[option.activity]} />
+              {/* L'activité a sa palette (#19), comme le badge du web : pleine,
+                  icône et nom. Elle se lit surtout quand on parcourt la liste
+                  sans avoir rien tapé. */}
+              <ActivityBadge activity={option.activity} label={activityLabel(option.activity)} />
               {/* La même case que les séries, au même endroit du regard : à
                   droite, en bout de ligne. Elle ne se rend qu'en choix multiple —
                   sinon elle promettrait une accumulation qui n'existe pas. */}
-              {multiple ? <View style={[styles.box, selected && styles.boxChecked]} /> : null}
+              {multiple ? (
+                <View style={[styles.box, selected && styles.boxChecked]}>
+                  {selected ? <Icon name="check" size={18} color={colors.onSetChecked} /> : null}
+                </View>
+              ) : null}
             </Pressable>
           );
         })
@@ -3536,22 +3708,6 @@ function ExercisePicker({
     </Sheet>
   );
 }
-
-/**
- * Le rang catégoriel d'une activité, transposé de `_activity.html.twig` et de
- * `--color-activity-*` : course 1, muscu 2, natation et vélo 3, mobilité 4.
- *
- * « Autre » n'en a pas — le web non plus (son modificateur y est vide) : c'est
- * l'absence de catégorie, la marquer d'un rang lui en inventerait une.
- */
-const ACTIVITY_RANKS: Record<ActivityType, ChipRank | undefined> = {
-  running: 1,
-  gym: 2,
-  swimming: 3,
-  cycling: 3,
-  mobility: 4,
-  other: undefined,
-};
 
 /** Une rangée de facettes : son intitulé, et ses pilules qui défilent (KL-34). */
 function FacetRow({ label, children }: { label: string; children: ReactNode }) {
@@ -3691,11 +3847,20 @@ const sheets = themed((c) => ({
     borderBottomColor: c.border,
   },
 
-  progress: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  progressTrack: { flex: 1, height: 4, backgroundColor: c.track },
-  // Encre et non rouge : le rouge dit l'action à faire et l'échec, pas l'avancement.
-  progressFill: { height: 4, backgroundColor: c.text },
-  progressLabel: { ...text.numeric, color: c.textSecondary },
+  // La tête en aplat (#19). Les couleurs viennent de la peinture de l'activité,
+  // posées à l'appel : seules la forme et la typographie sont ici.
+  heroIntro: { gap: space[7], paddingTop: space[3], paddingBottom: space[8] },
+  // La tête qui défile est le premier élément de la page : elle en annule le
+  // rembourrage pour filer d'un bord à l'autre, sous la zone de la barre d'état.
+  scrollingHero: { marginTop: -space[8], marginHorizontal: -space[8] },
+  heroEyebrow: text.eyebrow,
+  heroName: text.heroName,
+  heroLive: { gap: space[5], paddingBottom: space[7] },
+  heroLiveName: text.pageName,
+  progress: { flexDirection: 'row', alignItems: 'center', gap: space[6] },
+  progressTrack: { flex: 1, height: 6 },
+  progressFill: { height: 6 },
+  progressLabel: text.numeric,
 
   notice: {
     gap: space[6],
@@ -3799,7 +3964,11 @@ const sheets = themed((c) => ({
     paddingLeft: space[7] - 3,
     backgroundColor: c.surfaceSubtle,
   },
-  exerciseHead: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  exerciseHead: { flexDirection: 'row', alignItems: 'center', gap: space[5] },
+  exerciseTitle: { flex: 1, minWidth: 0, gap: space[1] },
+  // La pastille garde sa largeur de pastille : sans `alignSelf`, la colonne du
+  // nom l'étirerait sur toute sa largeur.
+  wrappedMark: { alignSelf: 'flex-start', marginTop: space[1] },
   setSteps: { flexDirection: 'row', gap: space[4] },
   setStep: { flex: 1 },
   exerciseCount: { ...text.numeric, color: c.textSecondary },
@@ -3973,11 +4142,15 @@ const sheets = themed((c) => ({
   box: {
     width: 24,
     height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
     borderColor: c.textSecondary,
     backgroundColor: 'transparent',
   },
-  boxChecked: { borderColor: c.text, backgroundColor: c.text },
+  // Cochée, elle passe au vert du statut « fait », coche dessinée (#19) : la
+  // case pleine d'encre se confondait avec la ligne appuyée qui la porte.
+  boxChecked: { borderColor: c.setChecked, backgroundColor: c.setChecked },
   boxIdle: { borderColor: c.borderMuted },
 
   // La barre basse : posée sur le bas de l'écran, filet en tête, fond appuyé.
@@ -3992,6 +4165,9 @@ const sheets = themed((c) => ({
     borderTopColor: c.text,
   },
   // L'étage de validation : le dernier, donc toujours à la même distance du bord.
+  // `block` étire un bouton en travers de son parent, et la ligne de la barre
+  // est une rangée : seul, il ne prenait que la largeur de son libellé.
+  dockWide: { flex: 1 },
   dockAction: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -4012,8 +4188,8 @@ const sheets = themed((c) => ({
     borderBottomWidth: layout.hairline,
     borderBottomColor: c.border,
   },
-  restTrack: { height: 3, backgroundColor: c.track },
-  restFill: { height: 3, backgroundColor: c.text },
+  restTrack: { height: 6, backgroundColor: c.track },
+  restFill: { height: 6, backgroundColor: c.text },
   restBody: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -12,14 +12,17 @@ import {
 import type {
   ActivityType,
   BodySilhouette,
+  ActivityColors,
   ExerciseLanguage,
   MutationPayload,
   MutationType,
   PerformanceBest,
   PerformanceRepMax,
   PerformanceSession,
+  PalettePreference,
   PlanRef,
   PrescribedBlock,
+  ProgramDigest,
   ScheduledStatus,
   SetType,
   TargetArea,
@@ -251,6 +254,15 @@ export const scheduledWorkout = sqliteTable(
      * ne descend pas de chaîne vide.
      */
     planInstruction: text('plan_instruction'),
+    /**
+     * Le résumé du programme (#19) : exercices par activité, nombre d'exercices
+     * et de séries de travail. **Dérivé** de `prescribed_snapshot` et de la
+     * bibliothèque, réécrit à chaque pull avec le document qu'il résume
+     * (`sync/digest.ts`) — jamais par le téléphone, qui ne recompose pas le
+     * programme. Il existe pour que les listes colorent et chiffrent une séance
+     * sans remonter le plus gros document de la base. Nul sans programme.
+     */
+    programDigest: text('program_digest', { mode: 'json' }).$type<ProgramDigest>(),
   },
   (t) => [
     // L'écran « Aujourd'hui » (KL-28) et ses jours voisins lisent par date.
@@ -444,6 +456,19 @@ export const syncState = sqliteTable(
      */
     exerciseLanguage: text('exercise_language').$type<ExerciseLanguage>(),
 
+    /**
+     * La palette d'activités du **compte**, entière (`activityColors` du
+     * bootstrap) : le défaut « Vif » surchargé par ce que le lecteur a choisi
+     * sur le site. Ici et non dans `preference` pour la même raison que la
+     * langue : elle se règle sur le web, le téléphone ne fait que la lire. Les
+     * thèmes « Kadens » en tirent leur accent (la couleur de la muscu) et leurs
+     * aplats d'activité.
+     *
+     * Nulle tant qu'aucun bootstrap ne l'a apportée — un serveur plus ancien ne
+     * l'envoie pas : les thèmes Kadens se peignent alors avec le défaut.
+     */
+    activityColors: text('activity_colors', { mode: 'json' }).$type<ActivityColors>(),
+
     // --- Ce que le serveur attend comme version d'app (KL-43) ---------------
     //
     // Quatre valeurs recopiées telles quelles du dernier `GET /api/app-version`
@@ -543,6 +568,16 @@ export const preference = sqliteTable(
      * l'exception — un vestiaire au néon, une préférence personnelle.
      */
     theme: text('theme').$type<ThemePreference>().notNull().default('system'),
+    /**
+     * La palette : `classic` (l'identité, le rouge) ou `kadens` (les couleurs
+     * choisies sur le site, l'accent à celle de la muscu). Locale comme le
+     * papier, qu'elle croise : les deux font les quatre thèmes des réglages.
+     *
+     * `kadens` par défaut : c'est la refonte en couleurs, et sans palette
+     * choisie sur le site elle se peint dans la palette « Vif » par défaut.
+     * Classique est l'app d'avant, gardée pour qui la préfère.
+     */
+    palette: text('palette').$type<PalettePreference>().notNull().default('kadens'),
   },
   (t) => [check('preference_singleton', sql`${t.id} = 1`)],
 );

@@ -68,6 +68,22 @@ export type BodySilhouette = 'male' | 'female';
  */
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+/**
+ * La palette dans laquelle l'app se peint : celle que le lecteur a choisie sur
+ * le site (`kadens`, activités en couleur et accent à la couleur de sa muscu),
+ * ou l'app d'avant la refonte en couleurs (`classic`, encre, papier et rouge). Persistée à côté du papier (`preference.palette`), pour
+ * la même raison que lui ; ce qu'elle veut dire vit dans `@/theme`.
+ */
+export type PalettePreference = 'classic' | 'kadens';
+
+/**
+ * Une couleur `#rrggbb` par activité, telle que le bootstrap la descend
+ * (`activityColors`) : la palette du compte, défaut compris. Partielle en type,
+ * parce qu'elle vient d'un serveur qui peut avoir une activité de plus ou de
+ * moins que cette version de l'app.
+ */
+export type ActivityColors = Partial<Record<ActivityType, string>>;
+
 export type TargetArea =
   | 'chest'
   | 'back'
@@ -131,6 +147,28 @@ export interface PrescribedBlock {
   role: BlockRole | null;
   rounds: number | null;
   exercises: PrescribedExerciseLine[];
+}
+
+/**
+ * Ce que le programme d'une séance annonce, résumé une fois au pull (#19).
+ *
+ * Les listes (« Aujourd'hui », la bande de jours, l'historique) peignent une
+ * séance à la couleur de son activité et annoncent ses exercices et ses séries,
+ * mais ne lisent jamais `prescribed_snapshot` (`schema.ts`). Le résumé est donc
+ * calculé là où le document arrive, et rangé sur la séance datée.
+ *
+ * `activities` compte les **exercices prescrits par activité**, la même entrée
+ * que `ActivityType::rankByCount` côté serveur : c'est le classement qui dit la
+ * dominante (aplat) et la deuxième (bande), et il se fait à la lecture
+ * (`rankActivities`, `@/session`). Un exercice que la bibliothèque locale ne
+ * connaît pas n'y compte pas.
+ */
+export interface ProgramDigest {
+  activities: Partial<Record<ActivityType, number>>;
+  /** Lignes du programme, tous blocs confondus. */
+  exercises: number;
+  /** Séries de travail prescrites : échauffement exclu, tours de bloc compris. */
+  workingSets: number;
 }
 
 /** Le plan d'où vient une séance datée, quand elle en vient d'un. */

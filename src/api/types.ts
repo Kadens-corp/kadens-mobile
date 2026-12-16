@@ -260,6 +260,15 @@ export interface BootstrapPayload {
    * remonte pas. La résolution est ici, dans `@/session/naming.ts`.
    */
   exerciseLanguage: ExerciseLanguage;
+  /**
+   * La palette d'activités du compte, **entière** (le défaut surchargé par ses
+   * choix sur le site), déjà filtrée par le plancher de lisibilité du serveur.
+   * Les thèmes « Kadens » en tirent leur accent et leurs aplats.
+   *
+   * Optionnelle : un serveur antérieur ne l'envoie pas, et le pull garde alors
+   * ce qu'il avait.
+   */
+  activityColors?: Partial<Record<ActivityType, string>>;
   window: BootstrapWindow;
   /** Allégée par `?since`, et elle seule. */
   exercises: ExercisePayload[];

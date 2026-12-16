@@ -20,6 +20,15 @@
  * ensemble dont **une seule** est retenue à la fois, et c'est exactement ce que
  * TalkBack annonce d'un onglet. Un bouton laisserait croire qu'on peut les
  * cumuler.
+ *
+ * ## `fill` : la pilule qui prend sa part d'une rangée
+ *
+ * Par défaut, une pilule mesure son libellé : c'est ce qu'il faut à une liste
+ * de facettes qui passe à la ligne. Les réglages en alignent deux ou trois sur
+ * une même largeur (palette, papier, silhouette), et des rangées de longueurs
+ * différentes doivent y finir au même bord. `fill` lui fait prendre une part
+ * égale de son parent, libellé centré, avec des marges resserrées : sur un
+ * téléphone de 360 points, « Sombre » doit tenir en entier dans un tiers.
  */
 
 import { Pressable, Text } from 'react-native';
@@ -31,6 +40,8 @@ export type FilterChipProps = {
   selected: boolean;
   onPress: () => void;
   accessibilityHint?: string;
+  /** Part égale de la rangée, libellé centré. Le parent porte la largeur. */
+  fill?: boolean;
   testID?: string;
 };
 
@@ -39,6 +50,7 @@ export function FilterChip({
   selected,
   onPress,
   accessibilityHint,
+  fill = false,
   testID,
 }: FilterChipProps) {
   const styles = useStyles(sheets);
@@ -52,11 +64,15 @@ export function FilterChip({
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
+        fill && styles.chipFill,
         selected && styles.chipSelected,
         pressed && !selected && styles.chipPressed,
       ]}
     >
-      <Text numberOfLines={1} style={[styles.label, selected && styles.labelSelected]}>
+      <Text
+        numberOfLines={1}
+        style={[styles.label, fill && styles.labelFill, selected && styles.labelSelected]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -73,8 +89,10 @@ const sheets = themed((c) => ({
     borderColor: c.borderPill,
     backgroundColor: c.surface,
   },
+  chipFill: { flex: 1, alignItems: 'center', paddingHorizontal: space[2] },
   chipSelected: { borderColor: c.text, backgroundColor: c.surfaceInk },
   chipPressed: { backgroundColor: c.fill },
   label: { ...text.eyebrow, color: c.textSecondary },
+  labelFill: { textAlign: 'center' },
   labelSelected: { color: c.onInk },
 }));

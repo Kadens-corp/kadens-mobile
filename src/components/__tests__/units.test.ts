@@ -13,7 +13,7 @@
  * les deux morceaux mis bout à bout, sur tout ce qu'une série peut porter.
  */
 
-import { setEffort, setEffortParts, weight, weightParts } from '@/components';
+import { hoursMinutes, setEffort, setEffortParts, weight, weightParts } from '@/components';
 
 /** Les deux morceaux, recollés comme le fait le formateur. */
 function joined(parts: { value: string; unit: string | null } | null): string | null {
@@ -65,5 +65,18 @@ describe('l’effort d’une série', () => {
   it('n’invente rien quand la série ne dit ni compte ni chrono', () => {
     expect(setEffortParts(null, null)).toBeNull();
     expect(setEffort(null, null)).toBeNull();
+  });
+});
+
+describe('la durée d’une séance', () => {
+  it('s’écrit en heures et minutes au-delà d’une heure, sans secondes', () => {
+    expect(hoursMinutes(118 * 60 + 50)).toBe('1h58');
+    expect(hoursMinutes(3600 + 5 * 60)).toBe('1h05');
+    expect(hoursMinutes(3600)).toBe('1h00');
+  });
+
+  it('s’écrit en minutes sous l’heure, tronquées', () => {
+    expect(hoursMinutes(45 * 60 + 59)).toBe('45 min');
+    expect(hoursMinutes(30)).toBe('0 min');
   });
 });

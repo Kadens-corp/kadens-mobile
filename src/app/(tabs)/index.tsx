@@ -11,6 +11,10 @@ import {
 } from 'react-native';
 
 import {
+  ACTIVITY_ICONS,
+  ActivityBand,
+  ActivityList,
+  activityPaint,
   Button,
   Card,
   Chip,
@@ -21,14 +25,18 @@ import {
   MessageSheet,
   prefetchMessageMedia,
   Sheet,
+  useActivityPaint,
 } from '@/components';
+import type { ActivityType } from '@/db';
 import {
+  activityLabel,
   beginWorkout,
   createFreeWorkout,
   DAY_REACH,
   dayOffset,
   dayTitle,
   defaultFreeTitle,
+  isCardioOnly,
   longDate,
   markMessageSeen,
   shiftDate,
@@ -40,10 +48,19 @@ import {
   useToday,
   VISIBLE_DAYS,
   workoutStateLabel,
-  type DayCell,
   type DayWorkout,
+  type StripDay,
 } from '@/session';
-import { layout, space, text, themed, useColors, useReducedMotion, useStyles } from '@/theme';
+import {
+  layout,
+  space,
+  text,
+  themed,
+  useColors,
+  useReducedMotion,
+  useStyles,
+  type ThemeColors,
+} from '@/theme';
 
 /**
  * Écran « Aujourd'hui » (KL-28) — la porte d'entrée de l'app.
@@ -188,15 +205,25 @@ export default function TodayScreen() {
         ) : null}
 
         {workouts.length > 0 ? (
-          workouts.map((workout) => (
-            <WorkoutCard
-              key={workout.uuid}
-              workout={workout}
-              primary={workout.uuid === primaryUuid}
-              onView={() => view(workout.uuid)}
-              onStart={() => open(workout.uuid)}
-            />
-          ))
+          workouts.map((workout) =>
+            // Une séance tout cardio n'a rien à démarrer ici : son réalisé
+            // arrive de la montre. Elle se lit en ligne compacte, et s'ouvre.
+            isCardioOnly(workout.activities) && !workout.running ? (
+              <CompactWorkout
+                key={workout.uuid}
+                workout={workout}
+                onView={() => view(workout.uuid)}
+              />
+            ) : (
+              <WorkoutCard
+                key={workout.uuid}
+                workout={workout}
+                primary={workout.uuid === primaryUuid}
+                onView={() => view(workout.uuid)}
+                onStart={() => open(workout.uuid)}
+              />
+            ),
+          )
         ) : (
           // Pas d'`action` ici : « Séance libre » est déjà dans la barre du bas,
           // et la même action à deux endroits ferait douter qu'elle fait la même
@@ -246,7 +273,7 @@ export default function TodayScreen() {
   );
 }
 
-type StripCell = DayCell & { total: number };
+type StripCell = StripDay;
 
 /** Ce qui compte pour dire qu'un jour est « à l'écran » : plus de la moitié de sa case. */
 const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
@@ -388,7 +415,7 @@ function DayRail({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             accessibilityLabel={`${cell.weekday} ${cell.dayOfMonth}`}
-            accessibilityHint={cell.total > 0 ? `${cell.total} séance(s)` : 'Aucune séance'}
+            accessibilityHint={dayHint(cell)}
             onPress={() => onSelect(cell.offset)}
             style={({ pressed }) => [
               styles.day,
@@ -401,15 +428,10 @@ function DayRail({
             <Text style={[styles.dayNumber, active && styles.dayLabelActive]}>
               {cell.dayOfMonth}
             </Text>
-            {/* Un point, pas un compteur : à cette taille un chiffre se lit mal,
-                et « il y a quelque chose » est la seule information utile pour
-                choisir un jour. */}
-            <View
-              style={[
-                styles.dayDot,
-                cell.total > 0 && (active ? styles.dayDotOnInk : styles.dayDotFilled),
-              ]}
-            />
+            {/* Une bande, pas un compteur : à cette taille un chiffre se lit
+                mal. Elle dit ce qu'il y a ce jour-là à la couleur de chaque
+                séance (#19), un segment par séance, dans l'ordre de la liste. */}
+            <DayMarks marks={cell.marks} active={active} />
           </Pressable>
         );
       }}
@@ -417,8 +439,58 @@ function DayRail({
   );
 }
 
+/**
+ * La couleur d'un segment : la teinte qui **marque** de l'activité (`ink`), pas
+ * son aplat — en Classique, l'aplat est le fond même de la case. L'encre passe à
+ * l'encre inverse sur le jour choisi, qui est lui-même à l'encre : c'est le cas
+ * d'une séance sans activité connue, et de toutes en Classique.
+ */
+function markColor(colors: ThemeColors, mark: ActivityType | null, active: boolean): string {
+  const ink = mark === null ? colors.text : activityPaint(colors, mark).ink;
+
+  return active && ink === colors.text ? colors.onInk : ink;
+}
+
 function clampIndex(index: number, last: number): number {
   return Math.min(last, Math.max(0, index));
+}
+
+/**
+ * La bande d'un jour : un segment par séance, à la couleur de son activité
+ * dominante. Une séance sans activité connue se marque à l'encre — ce qu'était
+ * le point d'avant — et passe à l'encre inverse sur le jour choisi.
+ *
+ * Toujours la même hauteur, vide comprise : la grille ne saute pas d'un jour à
+ * l'autre.
+ */
+function DayMarks({ marks, active }: { marks: (ActivityType | null)[]; active: boolean }) {
+  const styles = useStyles(sheets);
+  const colors = useColors();
+
+  return (
+    <View style={styles.dayMarks}>
+      {marks.map((mark, index) => (
+        <View
+          key={index}
+          style={[styles.dayMark, { backgroundColor: markColor(colors, mark, active) }]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** Ce que TalkBack dit d'un jour : combien de séances, et de quoi. */
+function dayHint(cell: StripCell): string {
+  if (cell.total === 0) {
+    return 'Aucune séance';
+  }
+
+  const kinds = [
+    ...new Set(cell.marks.flatMap((mark) => (mark === null ? [] : [activityLabel(mark)]))),
+  ];
+  const head = `${cell.total} séance${cell.total > 1 ? 's' : ''}`;
+
+  return kinds.length > 0 ? `${head} : ${kinds.join(', ')}` : head;
 }
 
 /**
@@ -512,33 +584,74 @@ function WorkoutCard({
 }) {
   const styles = useStyles(sheets);
   const state = workoutStateLabel(workout);
+  const [dominant = null, second = null] = workout.activities;
+  const paint = useActivityPaint(dominant);
+  const on = { color: paint.on };
+  const digest = workout.programDigest;
 
   return (
-    <Card
-      title={workout.plan?.title ?? (workout.freeform ? 'Hors plan' : 'Séance programmée')}
-      right={<Chip label={state.label} tone={state.done ? 'done' : 'planned'} dot />}
-    >
-      <View style={styles.stack}>
-        {/* Un nom saisi : Barlow, casse normale (règle 4). Le titre de la carte,
-            lui, est un libellé de l'app, donc condensé capitales. */}
-        <Text style={styles.name}>{workout.title ?? 'Séance libre'}</Text>
-
-        <View style={styles.marks}>
-          {workout.loggedSets > 0 ? (
-            <Text style={styles.caption}>
-              {workout.loggedSets} série{workout.loggedSets > 1 ? 's' : ''} consignée
-              {workout.loggedSets > 1 ? 's' : ''}
-            </Text>
-          ) : null}
-          {/* Ce n'est pas une erreur, donc pas de rouge : la séance est en
-              sécurité en base, elle attend juste du réseau. */}
-          {workout.pendingSync ? <Chip label="À synchroniser" /> : null}
+    <View style={styles.card}>
+      {/* L'aplat entier ouvre la séance : c'est la plus grande cible de
+          l'écran, et « voir ce qu'il y a à faire » est le geste le plus
+          fréquent. Les deux boutons dessous restent, pour qui cherche un
+          bouton — et pour « Démarrer », qui ne se fait pas par mégarde. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${workout.title ?? 'Séance libre'}, ${state.label}`}
+        accessibilityHint="Voir la séance"
+        onPress={onView}
+        style={({ pressed }) => [
+          styles.cardHero,
+          { backgroundColor: paint.fill },
+          pressed && styles.cardHeroPressed,
+        ]}
+      >
+        <View style={styles.cardTop}>
+          <Text style={[styles.cardEyebrow, on]} numberOfLines={1}>
+            {workout.plan?.title ?? (workout.freeform ? 'Hors plan' : 'Séance programmée')}
+          </Text>
+          <View style={styles.cardBadges}>
+            {/* Ce n'est pas une erreur, donc pas de rouge : la séance est en
+                sécurité en base, elle attend juste du réseau. */}
+            {workout.pendingSync ? <Pill label="À synchroniser" activity={dominant} /> : null}
+            <Pill label={state.label} activity={dominant} />
+          </View>
         </View>
 
+        {/* Un nom saisi : Barlow, casse normale (règle 4). */}
+        <Text style={[styles.cardName, on]}>{workout.title ?? 'Séance libre'}</Text>
+
+        {workout.activities.length > 0 ? (
+          <ActivityList activities={workout.activities} color={paint.on} labelOf={activityLabel} />
+        ) : null}
+
+        {workout.loggedSets > 0 ? (
+          <Text style={[styles.cardMeta, on]}>
+            {workout.loggedSets} série{workout.loggedSets > 1 ? 's' : ''} consignée
+            {workout.loggedSets > 1 ? 's' : ''}
+          </Text>
+        ) : null}
+
+        {/* Ce que le programme annonce, sans l'ouvrir (`program_digest`). Pas
+            de durée : l'estimation vit sur le serveur, et une estimation
+            refaite ici finirait par ne pas dire la même chose que le site. */}
+        {digest !== null && digest.exercises > 0 ? (
+          <View style={[styles.figures, { borderTopColor: paint.line }]}>
+            <Figure value={digest.exercises} unit="exercice" color={paint.on} />
+            {digest.workingSets > 0 ? (
+              <Figure value={digest.workingSets} unit="série" color={paint.on} line={paint.line} />
+            ) : null}
+          </View>
+        ) : null}
+      </Pressable>
+
+      <ActivityBand activity={second} />
+
+      <View style={styles.cardActions}>
         {workout.closed ? (
           // Pas de reprise après clôture (§2.3 point 5). L'ouvrir reste utile —
           // on relit ce qu'on a fait — mais ce n'est plus une séance à dérouler.
-          <Button label="Voir la séance" variant="ghost" onPress={onView} />
+          <Button label="Voir la séance" variant="secondary" block onPress={onView} />
         ) : workout.running ? (
           <Button
             label="Reprendre"
@@ -547,27 +660,119 @@ function WorkoutCard({
             onPress={onStart}
           />
         ) : (
-          <View style={styles.cardActions}>
+          <>
             {/* La lecture prend la largeur restante, l'action garde la sienne :
                 « Démarrer » est court, et une cible de taille constante d'une
                 carte à l'autre se vise mieux qu'une moitié d'écran variable. */}
             <Button
               label="Voir la séance"
               variant="secondary"
-              style={styles.grow}
+              style={[styles.grow, styles.tight]}
               accessibilityHint="Dérouler le programme sans la commencer"
               onPress={onView}
             />
             <Button
               label="Démarrer"
               variant={primary ? 'primary' : 'secondary'}
+              style={styles.tight}
               accessibilityHint="Elle passe en cours : c’est le début du réalisé"
               onPress={onStart}
             />
-          </View>
+          </>
         )}
       </View>
-    </Card>
+    </View>
+  );
+}
+
+/**
+ * Une séance tout cardio, en ligne compacte (#19).
+ *
+ * Elle n'a ni « Démarrer » ni séries : le téléphone ne saisit pas le cardio, son
+ * réalisé s'importe de la montre. Elle reste **visible**, parce que la journée
+ * se lit en entier — « salle ce matin, footing ce soir » — et elle s'ouvre pour
+ * relire son programme. L'aplat est celui de son activité, l'icône sur une zone
+ * plus foncée, comme la case du calendrier web.
+ */
+function CompactWorkout({ workout, onView }: { workout: DayWorkout; onView: () => void }) {
+  const styles = useStyles(sheets);
+  const state = workoutStateLabel(workout);
+  const [dominant = null, second = null] = workout.activities;
+  const paint = useActivityPaint(dominant);
+  const on = { color: paint.on };
+
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${workout.title ?? 'Séance'}, ${state.label}`}
+        accessibilityHint="Voir la séance"
+        onPress={onView}
+        style={({ pressed }) => [
+          styles.compact,
+          { backgroundColor: paint.fill },
+          pressed && styles.cardHeroPressed,
+        ]}
+      >
+        <View style={[styles.compactIcon, { backgroundColor: paint.deep }]}>
+          {dominant !== null ? (
+            <Icon name={ACTIVITY_ICONS[dominant]} size={22} color={paint.on} />
+          ) : null}
+        </View>
+        <View style={styles.compactBody}>
+          <Text style={[styles.compactName, on]} numberOfLines={2}>
+            {workout.title ?? 'Séance'}
+          </Text>
+          <Text style={[styles.cardMeta, on]} numberOfLines={1}>
+            {workout.activities.map(activityLabel).join(', ')}
+          </Text>
+        </View>
+        <View style={styles.compactPill}>
+          <Pill label={state.label} activity={dominant} />
+        </View>
+      </Pressable>
+      <ActivityBand activity={second} height={4} />
+    </View>
+  );
+}
+
+/** Un chiffre de la carte et ce qu'il compte. */
+function Figure({
+  value,
+  unit,
+  color,
+  line,
+}: {
+  value: number;
+  unit: string;
+  color: string;
+  /** Le filet qui le sépare du précédent ; absent pour le premier. */
+  line?: string;
+}) {
+  const styles = useStyles(sheets);
+  const label = `${unit}${value > 1 ? 's' : ''}`;
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${value} ${label}`}
+      style={[styles.figure, line !== undefined && [styles.figureNext, { borderLeftColor: line }]]}
+    >
+      <Text style={[styles.figureValue, { color }]}>{value}</Text>
+      <Text style={[styles.cardMeta, { color }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Une marque posée sur l'aplat : contour au filet de l'aplat, mono capitales. */
+function Pill({ label, activity }: { label: string; activity: ActivityType | null }) {
+  const styles = useStyles(sheets);
+  const paint = useActivityPaint(activity);
+
+  return (
+    <View style={[styles.pill, { borderColor: paint.line }]}>
+      <Text style={[styles.pillLabel, { color: paint.on }]}>{label}</Text>
+    </View>
   );
 }
 
@@ -633,22 +838,75 @@ function emptyTitle(selected: string, today: string): string {
 
 const sheets = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.bg },
-  page: { padding: space[8], gap: space[8] },
+  page: { padding: space[8], gap: space[7] },
   stack: { gap: space[6] },
-  marks: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[3] },
-  cardActions: { flexDirection: 'row', alignItems: 'stretch', gap: space[4] },
+  // La carte du jour (#19) : un aplat d'activité, puis sa barre d'actions au
+  // filet, sans filet du haut — l'aplat fait déjà le bord.
+  card: { backgroundColor: c.surfaceRaised },
+  cardHero: {
+    gap: space[7],
+    paddingTop: space[7],
+    paddingBottom: space[8],
+    paddingHorizontal: space[8],
+  },
+  cardHeroPressed: { opacity: 0.85 },
+  cardTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[4],
+  },
+  cardEyebrow: { ...text.eyebrow, flexShrink: 1 },
+  cardBadges: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  cardName: text.heroName,
+  cardMeta: text.captionStrong,
+  cardActions: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: space[4],
+    padding: space[6],
+    borderWidth: layout.hairline,
+    borderTopWidth: 0,
+    borderColor: c.border,
+  },
+  figures: { flexDirection: 'row', paddingTop: space[6], borderTopWidth: layout.hairline },
+  figure: { flex: 1, gap: space[1] },
+  figureNext: { paddingLeft: space[6], borderLeftWidth: layout.hairline },
+  figureValue: text.heroFigure,
+  pill: { paddingVertical: space[1], paddingHorizontal: space[3], borderWidth: layout.hairline },
+  pillLabel: text.eyebrow,
+
+  // La séance tout cardio, en ligne.
+  compact: { flexDirection: 'row', alignItems: 'stretch', minHeight: 72 },
+  compactIcon: { width: 52, alignItems: 'center', justifyContent: 'center' },
+  compactBody: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: space[1],
+    paddingVertical: space[5],
+    paddingHorizontal: space[6],
+  },
+  compactName: text.name,
+  compactPill: { justifyContent: 'center', paddingRight: space[6] },
   // `flexShrink: 1` en plus de `flexGrow` : sans lui, un libellé plus long que
   // la place disponible (grande police système) pousserait « Démarrer » hors de
   // la carte au lieu de se tronquer.
   grow: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
+  // Les deux boutons de la carte partagent une ligne de 314 points : au
+  // rembourrage d'un bouton moyen (20 de chaque côté), « Voir la séance » se
+  // tronquait. La hauteur et la cible ne bougent pas, seul le blanc latéral.
+  tight: { paddingHorizontal: space[5] },
   name: { ...text.name, color: c.text },
   caption: { ...text.caption, color: c.textSecondary },
   body: { ...text.body, color: c.textSecondary },
 
   // `flexGrow: 0` : une liste horizontale s'étire sinon sur toute la hauteur
-  // libre et repousse les séances sous la ligne de flottaison.
+  // libre et repousse les séances sous la ligne de flottaison. `flexShrink: 0`
+  // pour l'inverse : une `ScrollView` se rétrécit par défaut, et la grande carte
+  // du jour (#19) prenait sa hauteur à la bande, bandes d'activité comprises.
   strip: {
     flexGrow: 0,
+    flexShrink: 0,
     backgroundColor: c.surfaceRaised,
     borderBottomWidth: layout.hairline,
     borderBottomColor: c.border,
@@ -679,9 +937,10 @@ const sheets = themed((c) => ({
   dayWeekday: { ...text.eyebrow, color: c.textSecondary },
   dayNumber: { ...text.numeric, color: c.text },
   dayLabelActive: { color: c.onInk },
-  dayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
-  dayDotFilled: { backgroundColor: c.text },
-  dayDotOnInk: { backgroundColor: c.onInk },
+  // La bande touche les bords de la case : collée à sa voisine, elle se lit
+  // comme une frise de la semaine.
+  dayMarks: { flexDirection: 'row', alignSelf: 'stretch', height: 6, marginTop: space[3] },
+  dayMark: { flex: 1 },
 
   actions: {
     paddingTop: space[6],

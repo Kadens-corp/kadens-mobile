@@ -9,6 +9,18 @@
  * fait au moins `layout.touchTarget` points.
  */
 
+export {
+  ACTIVITY_ICONS,
+  ActivityBadge,
+  ActivityBand,
+  ActivityList,
+  ActivityMark,
+  activityPaint,
+  mix,
+  useActivityPaint,
+  type ActivityPaint,
+} from './activity';
+export { Hero, HeroBadge, HeroFigures, HeroStatusShade, type HeroProps } from './Hero';
 export { BODY_FILLS, BodyMap, type BodyLevel, type BodyMapProps } from './BodyMap';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
@@ -30,6 +42,7 @@ export { OfflineBanner, type OfflineBannerProps } from './OfflineBanner';
 export { hasMuscleLoad, MuscleMap, type MuscleMapLoad, type MuscleMapProps } from './MuscleMap';
 export { MessageSheet, prefetchMessageMedia, type MessageSheetProps } from './MessageSheet';
 export { Sheet, type SheetProps } from './Sheet';
+export { Switch, type SwitchProps } from './Switch';
 export { UpdateBanner, type UpdateBannerProps } from './UpdateBanner';
 
 /**
@@ -39,6 +52,7 @@ export { UpdateBanner, type UpdateBannerProps } from './UpdateBanner';
  */
 export {
   duration,
+  hoursMinutes,
   gainLabel,
   setEffort,
   setEffortParts,

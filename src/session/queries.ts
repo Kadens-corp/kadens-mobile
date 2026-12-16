@@ -10,12 +10,13 @@
  *
  * `prescribed_snapshot`. C'est l'invariant posé par `db/schema.ts` : le programme
  * est le plus gros document de la base, et lister les séances d'un jour ne doit
- * pas le remonter. Conséquence assumée : la carte d'une séance ne peut pas
- * annoncer « 5 exercices » avant de l'ouvrir. Le compter demanderait soit de
- * charger le document, soit `json_array_length` — donc l'extension json1 sur tous
- * les Android visés, que le projet a déjà refusé de supposer (`sync/queue.ts`).
- * Ce que la carte montre vient donc des seules colonnes de `scheduled_workout` et
- * du réalisé, qui est normalisé et indexé.
+ * pas le remonter. Le compter en SQL demanderait `json_array_length`, donc
+ * l'extension json1 sur tous les Android visés, que le projet a déjà refusé de
+ * supposer (`sync/queue.ts`). Ce que la carte annonce du programme (ses
+ * activités, ses exercices, ses séries, #19) vient donc de `program_digest`, un
+ * résumé que le pull calcule une fois, là où le document arrive
+ * (`sync/digest.ts`). Le reste vient des colonnes de `scheduled_workout` et du
+ * réalisé, qui est normalisé et indexé.
  *
  * ## Pourquoi des constructeurs de requêtes et pas des résultats
  *
@@ -44,8 +45,11 @@ import {
   sessionLayout,
   SYNC_STATE_ID,
   syncState,
+  type ActivityType,
   type ScheduledWorkoutRow,
 } from '@/db';
+
+import { workoutActivities, type ActivityCounts } from './activities';
 
 /**
  * Les séances datées d'un jour.
@@ -210,6 +214,49 @@ export function dayCountsQuery(from: string, to: string) {
     .from(scheduledWorkout)
     .where(and(gte(scheduledWorkout.date, from), lte(scheduledWorkout.date, to)))
     .groupBy(scheduledWorkout.date);
+}
+
+/**
+ * Les séances de l'intervalle de la bande, avec ce qui les colore (#19).
+ *
+ * Le résumé du programme est une colonne de la séance datée, posée au pull
+ * (`sync/digest.ts`) : la bande se peint sans toucher à `prescribed_snapshot`.
+ * Écoute `scheduled_workout`, comme `dayCountsQuery` qu'elle remplace à l'écran.
+ */
+export function dayActivitiesQuery(from: string, to: string) {
+  return db
+    .select({
+      uuid: scheduledWorkout.uuid,
+      date: scheduledWorkout.date,
+      programDigest: scheduledWorkout.programDigest,
+    })
+    .from(scheduledWorkout)
+    .where(and(gte(scheduledWorkout.date, from), lte(scheduledWorkout.date, to)))
+    .orderBy(asc(scheduledWorkout.date), asc(scheduledWorkout.uuid));
+}
+
+/**
+ * Les exercices **consignés** par séance et par activité (#19) : le repli de
+ * `workoutActivities` pour une séance sans programme, qui n'a que ça pour dire
+ * de quoi elle est faite.
+ *
+ * Toute la base et non un jour : la base ne tient que la fenêtre du serveur, et
+ * une séance libre se compte en exercices, pas en séries. Le `from` est
+ * `logged_exercise` : c'est la table qu'ajouter un exercice fait grossir. Un
+ * exercice sauté ne compte pas, un exercice sorti de la bibliothèque non plus
+ * (jointure interne) — il n'a plus d'activité à dire.
+ */
+export function loggedActivitiesQuery() {
+  return db
+    .select({
+      uuid: loggedExercise.scheduledUuid,
+      activity: exercise.activity,
+      exercises: count(),
+    })
+    .from(loggedExercise)
+    .innerJoin(exercise, eq(exercise.id, loggedExercise.exerciseId))
+    .where(eq(loggedExercise.skipped, false))
+    .groupBy(loggedExercise.scheduledUuid, exercise.activity);
 }
 
 /**
@@ -432,6 +479,18 @@ export function exerciseAreasQuery(exerciseIds: number[]) {
 }
 
 /**
+ * L'activité des exercices que la séance référence (#19) : ce qui colore l'en-tête
+ * de la séance et la pastille de chaque exercice. Écoute `exercise`, comme ses
+ * voisines.
+ */
+export function exerciseActivitiesQuery(exerciseIds: number[]) {
+  return db
+    .select({ id: exercise.id, activity: exercise.activity })
+    .from(exercise)
+    .where(inArray(exercise.id, exerciseIds.length > 0 ? exerciseIds : [NO_EXERCISE]));
+}
+
+/**
  * Les images du mouvement des exercices que la séance référence : ce que
  * « Voir l'exercice » joue, et ce que l'écran met en cache disque à l'ouverture
  * pour la salle sans réseau.
@@ -581,6 +640,8 @@ export interface DayWorkout extends ScheduledWorkoutRow {
   loggedSets: number;
   /** Une mutation la concerne : le serveur ne l'a pas encore confirmée. */
   pendingSync: boolean;
+  /** Ses activités, la dominante d'abord (`workoutActivities`). Vide : neutre. */
+  activities: ActivityType[];
 }
 
 /** Assemble une ligne et ses dérivés. Pur : les hooks et les tests l'appellent pareil. */
@@ -588,6 +649,7 @@ export function toDayWorkout(
   row: ScheduledWorkoutRow,
   loggedSets: number,
   pendingSync: boolean,
+  logged?: ActivityCounts,
 ): DayWorkout {
   return {
     ...row,
@@ -595,7 +657,26 @@ export function toDayWorkout(
     closed: isClosed(row),
     loggedSets,
     pendingSync,
+    activities: workoutActivities(row.programDigest, logged),
   };
+}
+
+/** Une ligne de `loggedActivitiesQuery`. */
+export type LoggedActivityCount = { uuid: string; activity: ActivityType; exercises: number };
+
+/** Les lignes de `loggedActivitiesQuery`, rangées par séance. */
+export function loggedActivitiesByWorkout(
+  rows: LoggedActivityCount[],
+): Map<string, ActivityCounts> {
+  const book = new Map<string, ActivityCounts>();
+
+  for (const row of rows) {
+    const counts = book.get(row.uuid) ?? {};
+    counts[row.activity] = row.exercises;
+    book.set(row.uuid, counts);
+  }
+
+  return book;
 }
 
 /**
@@ -610,13 +691,15 @@ export function workoutStateLabel(workout: DayWorkout): { label: string; done: b
     return { label: 'En cours', done: false };
   }
 
+  // Au féminin depuis #19 : la marque qualifie la **séance**, comme sur la
+  // maquette et le calendrier web (« Prévue », « Faite », « Manquée »).
   switch (workout.status) {
     case 'done':
-      return { label: 'Fait', done: true };
+      return { label: 'Faite', done: true };
     case 'missed':
-      return { label: 'Manqué', done: false };
+      return { label: 'Manquée', done: false };
     default:
-      return { label: 'Prévu', done: false };
+      return { label: 'Prévue', done: false };
   }
 }
 

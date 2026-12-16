@@ -33,7 +33,14 @@ export {
 export { useDatabaseMigrations } from './migrate';
 export { DEFAULT_PREFERENCES, getPreferences, patchPreferences } from './preferences';
 export { clearDatabase, seedDemo } from './seed';
-export { DEFAULT_LANGUAGE, getSyncState, patchSyncState, patchSyncStateIn } from './syncState';
+export {
+  DEFAULT_LANGUAGE,
+  getActivityColors,
+  getSyncState,
+  onSyncStateChange,
+  patchSyncState,
+  patchSyncStateIn,
+} from './syncState';
 export { localDate, nowIso } from './time';
 export { isUuidv7, uuidv7 } from './uuid';
 
@@ -74,6 +81,7 @@ export type {
 } from './schema';
 
 export type {
+  ActivityColors,
   ActivityType,
   BlockRole,
   BodySilhouette,
@@ -89,6 +97,8 @@ export type {
   PrescribedExerciseLine,
   PrescribedSetLine,
   PrescriptionType,
+  PalettePreference,
+  ProgramDigest,
   ScheduledStatus,
   SetType,
   TargetArea,

@@ -12,6 +12,7 @@ import {
   db,
   exercise,
   exerciseHistory,
+  getActivityColors,
   getSyncState,
   loggedExercise,
   loggedSet,
@@ -87,6 +88,19 @@ describe('la bibliothèque', () => {
     ]);
 
     expect((await getSyncState())?.exerciseLanguage).toBe('en');
+  });
+
+  it("garde la palette d'activités du compte, et la conserve face à un serveur qui ne l'envoie pas", () => {
+    const palette = { gym: '#3b7a2c', running: '#aa5300' };
+    applyBootstrap(bootstrapPayload({ activityColors: palette }));
+
+    expect(getActivityColors()).toEqual(palette);
+
+    // Un serveur pas encore à jour répond sans la clé : effacer ferait
+    // retomber les thèmes Kadens sur le défaut à chaque pull.
+    applyBootstrap(bootstrapPayload());
+
+    expect(getActivityColors()).toEqual(palette);
   });
 
   it('garde les images du mouvement, et les remplace quand le serveur les change', () => {

@@ -98,5 +98,5 @@ const sheets = themed((c) => ({
   // Le rouge **écrit** se dit `primaryOnTint` : l'accent plein tombe à 3,6:1 sur
   // le papier, sous AA (KL-39). Le filet du champ, lui, le garde — un objet
   // graphique se contente de 3:1.
-  helpError: { color: c.primaryOnTint },
+  helpError: { color: c.statusMissedText },
 }));

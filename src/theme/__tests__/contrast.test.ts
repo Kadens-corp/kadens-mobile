@@ -38,23 +38,48 @@
  * l'aura jamais, puisque c'est du contenu de page.
  *
  * Le rang catégoriel (`cat1..cat4`) n'y est pas non plus. Une échelle de gris qui
- * code cinq activités a forcément des membres pâles ; ils sont toujours doublés
+ * code des catégories a forcément des membres pâles ; ils sont toujours doublés
  * du mot qu'ils qualifient (le libellé de la pilule), donc jamais seuls porteurs
  * du sens.
+ *
+ * Les voiles d'activité (`activity*Tint`) n'y sont pas non plus, et c'est un
+ * choix de mise en page (#19) : de nuit, ils ne tiennent que 3,8:1 avec l'encre
+ * secondaire. Rien n'écrit donc dessus — l'exercice courant garde son fond gris,
+ * seul son rail prend la couleur. Ils restent des pistes de jauge.
  */
 
 import { AA_LARGE, AA_TEXT, contrastRatio, isLargeText } from '@/test/contrast';
-import { palettes, text, type ColorToken, type TextRole } from '@/theme';
+import { sampleThemes } from '@/test/themes';
+import { text, type ThemeToken, type TextRole } from '@/theme';
 
 type InkCase = {
   /** L'encre posée. */
-  ink: ColorToken;
+  ink: ThemeToken;
   /** Le fond qu'elle rencontre à l'écran. */
-  on: ColorToken;
+  on: ThemeToken;
   /** Le rôle typographique, qui décide du seuil. */
   role: TextRole;
   where: string;
 };
+
+/** Les six aplats d'activité (#19), et les six teintes qui écrivent. */
+const ACTIVITY_FILLS = [
+  'activityGym',
+  'activityRun',
+  'activitySwim',
+  'activityBike',
+  'activityMobility',
+  'activityOther',
+] as const satisfies readonly ThemeToken[];
+
+const ACTIVITY_INKS = [
+  'activityGymText',
+  'activityRunText',
+  'activitySwimText',
+  'activityBikeText',
+  'activityMobilityText',
+  'activityOtherText',
+] as const satisfies readonly ThemeToken[];
 
 /**
  * Les couples que l'app pose. Ordre de lecture : le socle, puis l'écran de
@@ -147,11 +172,34 @@ const INK: InkCase[] = [
     role: 'inputValue',
     where: 'chrono de repos échu',
   },
-  { ink: 'primaryOnTint', on: 'bg', role: 'body', where: "message d'échec" },
-  { ink: 'primaryOnTint', on: 'bg', role: 'caption', where: "aide d'un champ en erreur" },
-  { ink: 'primaryOnTint', on: 'surface', role: 'caption', where: 'champ en erreur, en feuille' },
-  { ink: 'primaryOnTint', on: 'surfaceRaised', role: 'eyebrow', where: 'chip « manquée »' },
+  // L'échec écrit en `statusMissedText` : rouge dans les quatre thèmes, même
+  // quand l'accent Kadens est vert.
+  { ink: 'statusMissedText', on: 'bg', role: 'body', where: "message d'échec" },
+  { ink: 'statusMissedText', on: 'bg', role: 'caption', where: "aide d'un champ en erreur" },
+  {
+    ink: 'statusMissedText',
+    on: 'surface',
+    role: 'caption',
+    where: 'champ en erreur, en feuille',
+  },
+  { ink: 'statusMissedText', on: 'surfaceRaised', role: 'eyebrow', where: 'chip « manquée »' },
+  { ink: 'statusMissedText', on: 'surfaceRaised', role: 'body', where: 'panne, réglages' },
+  { ink: 'statusMissedText', on: 'bg', role: 'sectionTitle', where: "titre d'une panne" },
+  // Le reste du rouge qui écrit, sur les surfaces où il se pose.
+  { ink: 'primaryOnTint', on: 'bg', role: 'body', where: 'accent qui écrit, sur le papier' },
+  { ink: 'primaryOnTint', on: 'surface', role: 'caption', where: 'accent qui écrit, en feuille' },
   { ink: 'statusDone', on: 'surfaceRaised', role: 'eyebrow', where: 'chip « faite »' },
+  // Les lignes des réglages : libellé à l'encre, valeur à l'encre secondaire,
+  // et l'état de la synchronisation dans l'en-tête du groupe, sur le papier.
+  { ink: 'text', on: 'surfaceRaised', role: 'body', where: "libellé d'une ligne de réglage" },
+  {
+    ink: 'textSecondary',
+    on: 'surfaceRaised',
+    role: 'body',
+    where: "valeur d'une ligne de réglage",
+  },
+  { ink: 'statusDone', on: 'bg', role: 'eyebrow', where: 'synchronisation « à jour »' },
+  { ink: 'text', on: 'bg', role: 'eyebrow', where: 'envois en attente' },
 
   // La refonte « éléments plus chaleureux » : record, exercice bouclé, ressenti.
   { ink: 'text', on: 'primaryTint', role: 'numeric', where: 'valeurs de la série record' },
@@ -191,13 +239,50 @@ const INK: InkCase[] = [
   { ink: 'textSecondary', on: 'bg', role: 'numericMinor', where: '« / 10 » de la difficulté' },
   { ink: 'primaryOnTint', on: 'bg', role: 'sectionTitle', where: 'palier de difficulté retenu' },
   { ink: 'textSecondary', on: 'bg', role: 'eyebrow', where: "chiffre sous une marche d'escalier" },
+
+  // La palette d'activité (#19). Tout ce qui s'écrit sur un aplat passe par
+  // `onActivity`, au plus petit corps qui s'y pose (le sur-titre mono) ; la
+  // teinte qui écrit (`-Text`) se lit sur le papier de la barre basse.
+  ...ACTIVITY_FILLS.flatMap((fill): InkCase[] => [
+    { ink: 'onActivity', on: fill, role: 'eyebrow', where: `sur-titre sur l'aplat ${fill}` },
+    { ink: 'onActivity', on: fill, role: 'captionStrong', where: `mention sur l'aplat ${fill}` },
+  ]),
+  ...ACTIVITY_INKS.map((ink): InkCase => ({
+    ink,
+    on: 'surfaceRaised',
+    role: 'eyebrow',
+    where: 'sur-titre de la cible, barre basse',
+  })),
+  // L'aplat neutre, quand rien ne dit l'activité (et toujours en Classique),
+  // et son aplat foncé : une séance manquée de l'historique y écrit son nom.
+  {
+    ink: 'onPaintNeutral',
+    on: 'paintNeutral',
+    role: 'captionStrong',
+    where: "mention sur l'aplat neutre",
+  },
+  {
+    ink: 'onPaintNeutral',
+    on: 'paintNeutralDeep',
+    role: 'bodyStrong',
+    where: "séance manquée, sur l'aplat foncé",
+  },
+  // La pastille « Faite » : verte sur l'encre de l'aplat en Kadens, pleine de
+  // vert sous l'encre inverse en Classique.
+  { ink: 'onDoneBadge', on: 'doneBadge', role: 'eyebrow', where: 'pastille « Faite », en tête' },
+  // Le compte de la semaine, sur l'aplat de la salle.
+  { ink: 'onActivity', on: 'activityGym', role: 'kpi', where: 'séances de muscu, historique' },
+  // La carte des records, sur le voile rouge.
+  { ink: 'textSecondary', on: 'primaryTint', role: 'caption', where: "légende d'un record" },
+  { ink: 'primaryOnTint', on: 'primaryTint', role: 'numericMinor', where: "gain d'un record" },
+  { ink: 'text', on: 'primaryTint', role: 'sectionTitle', where: 'titre « Records battus »' },
 ];
 
 /**
  * Les objets graphiques qui **identifient un contrôle** (`§1.4.11`, 3:1). Rien
  * de décoratif ici : ce sont les formes qu'il faut voir pour savoir où appuyer.
  */
-const SHAPES: { color: ColorToken; on: ColorToken; where: string }[] = [
+const SHAPES: { color: ThemeToken; on: ThemeToken; where: string }[] = [
   { color: 'textSecondary', on: 'surfaceRaised', where: "case d'une série à cocher" },
   { color: 'text', on: 'surfaceRaised', where: "case d'une série cochée" },
   { color: 'statusPlanned', on: 'surfaceRaised', where: 'pastille de statut' },
@@ -209,21 +294,55 @@ const SHAPES: { color: ColorToken; on: ColorToken; where: string }[] = [
   { color: 'primaryOnTint', on: 'surfaceRaised', where: 'couronne de la carte des records' },
   { color: 'textSecondary', on: 'surfaceRaised', where: "couronne de l'historique" },
   { color: 'onPrimary', on: 'primary', where: 'couronne de la pastille record' },
+  // Le bouton primaire se voit sur la page, avant même son libellé. Le rouge
+  // classique le tenait de lui-même ; un accent Kadens presque noir, de nuit,
+  // ne le tiendrait pas sans `palette.ts`.
+  { color: 'primary', on: 'bg', where: 'bouton primaire, sur la page' },
+  { color: 'primary', on: 'surfaceRaised', where: 'bouton primaire, dans un bloc' },
   { color: 'statusDone', on: 'surfaceRaised', where: "filet de fin d'un exercice bouclé" },
   // Le bonhomme non retenu est la cible qu'on vise pour changer de forme.
   { color: 'textSoft', on: 'surfaceRaised', where: 'bonhomme de forme non retenu' },
   { color: 'text', on: 'surfaceRaised', where: 'bonhomme de forme retenu' },
+  // L'interrupteur des réglages : éteint, cadre et curseur à l'encre douce ;
+  // allumé, piste à l'encre et curseur au papier du bloc.
+  { color: 'textSoft', on: 'surfaceRaised', where: 'interrupteur éteint' },
+  { color: 'text', on: 'surfaceRaised', where: 'piste d’un interrupteur allumé' },
+  { color: 'surfaceRaised', on: 'text', where: 'curseur d’un interrupteur allumé' },
+  { color: 'textSecondary', on: 'surfaceRaised', where: "icône d'une ligne d'action" },
   // Le filet qui désigne la marche retenue, sur le papier de la page.
   { color: 'text', on: 'bg', where: "filet de la marche d'escalier retenue" },
+  // La case cochée est verte depuis #19, sa coche à l'encre de l'aplat dessus.
+  // La case cochée : verte en Kadens (#19), à l'encre en Classique. Sa coche est
+  // à l'encre de l'aplat dessus.
+  { color: 'setChecked', on: 'surfaceRaised', where: "case d'une série cochée (#19)" },
+  { color: 'setChecked', on: 'fill', where: 'case cochée, sur la ligne appuyée' },
+  { color: 'onSetChecked', on: 'setChecked', where: 'coche dans la case' },
+  // Ce qui marque à la teinte d'une activité sur le papier d'un exercice : le
+  // rail de l'exercice courant, le trait de la bande des jours.
+  ...ACTIVITY_INKS.map((color) => ({
+    color,
+    on: 'surfaceSubtle' as const,
+    where: "rail de l'exercice courant",
+  })),
+  // La barre de repos, à la teinte de l'activité sur son voile.
+  { color: 'activityGymText', on: 'activityGymTint', where: 'barre de repos sur sa piste' },
+  // L'icône d'une activité, sur son aplat et sur sa zone foncée.
+  ...ACTIVITY_FILLS.map((fill) => ({
+    color: 'onActivity' as const,
+    on: fill,
+    where: `icône sur l'aplat ${fill}`,
+  })),
 ];
 
 /**
- * **Les deux jeux, la même table.** `INK` et `SHAPES` ne nomment que des
- * `ColorToken` : elles décrivent la mise en page, pas une palette, et se
- * réutilisent donc telles quelles sur le papier comme sur la nuit. C'est ce qui
- * rend le mode sombre vérifiable au lieu d'être espéré.
+ * **Tous les jeux, la même table.** `INK` et `SHAPES` ne nomment que des
+ * `ThemeToken` : elles décrivent la mise en page, pas une palette, et se
+ * réutilisent donc telles quelles sur le papier comme sur la nuit — et sur les
+ * thèmes Kadens, calculés depuis des couleurs choisies sur le site
+ * (`@/test/themes`). C'est ce qui rend le mode sombre et la personnalisation
+ * vérifiables au lieu d'être espérés.
  */
-describe.each(Object.entries(palettes))('les contrastes — jeu « %s »', (_name, colors) => {
+describe.each(sampleThemes())('les contrastes — jeu « %s »', (_name, colors) => {
   describe('de texte', () => {
     it.each(INK)('$ink sur $on — $where', ({ ink, on, role }) => {
       const style = text[role];

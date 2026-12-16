@@ -1,0 +1,1 @@
+ALTER TABLE `scheduled_workout` ADD `program_digest` text;

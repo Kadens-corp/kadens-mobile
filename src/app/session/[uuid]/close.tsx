@@ -1,26 +1,34 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  ACTIVITY_ICONS,
   Button,
   Chip,
   duration,
+  hoursMinutes,
   EmptyState,
   Field,
   Figure,
   gainLabel,
   hasMuscleLoad,
   Header,
+  Hero,
+  HeroBadge,
+  HeroStatusShade,
   Icon,
   isFeelingLevel,
   MuscleMap,
   setEffort,
+  useActivityPaint,
   useKeyboardOverlap,
+  type ActivityPaint,
   weight,
+  weightParts,
 } from '@/components';
-import type { BodySilhouette } from '@/db';
+import type { ActivityType, BodySilhouette } from '@/db';
 import {
   buildBodyLoad,
   buildSessionSummary,
@@ -37,6 +45,7 @@ import {
   useElapsedSeconds,
   useExerciseAreas,
   usePreferences,
+  useSessionActivities,
   useSessionHistory,
   useSessionProgram,
   useWorkout,
@@ -144,6 +153,8 @@ export default function SessionCloseScreen() {
   const { silhouette } = usePreferences();
   const load = useMemo(() => buildBodyLoad(program, areas), [program, areas]);
   const rateable = useMemo(() => rateableExercises(program), [program]);
+  // La couleur de la séance qu'on clôt (#19) : la même tête que pendant.
+  const { activities } = useSessionActivities(program);
 
   if (workout === undefined) {
     return <View style={styles.screen} />;
@@ -206,56 +217,65 @@ export default function SessionCloseScreen() {
 
   return (
     <View onLayout={keyboard.onLayout} style={[styles.screen, { paddingBottom: keyboard.overlap }]}>
-      <Header
-        eyebrow={longDate(workout.date)}
-        title={closed ? 'Séance terminée' : 'Clôture'}
-        onBack={() => router.back()}
-        right={closed ? <Chip label="Terminée" tone="done" dot /> : null}
-      />
+      <HeroStatusShade activity={activities[0] ?? null} />
+      <ScrollView>
+        {/* La tête de la séance, en aplat de son activité (#19), et ses quatre
+            repères dedans : c'est ce qu'on vient lire en sortant de la salle.
+            Elle **défile** avec la page : fixe, elle prenait la moitié de
+            l'écran, et la note de séance se serait retrouvée sous le clavier. */}
+        <CloseHero
+          title={closed ? 'Séance terminée' : 'Clôture'}
+          date={longDate(workout.date)}
+          name={workout.title ?? 'Séance libre'}
+          activities={activities}
+          closed={closed}
+          pendingSync={pendingSync}
+          onBack={() => router.back()}
+        >
+          <Metrics
+            summary={summary}
+            startedAt={workout.startedAt}
+            endedAt={workout.endedAt}
+            activity={activities[0] ?? null}
+          />
+        </CloseHero>
 
-      <ScrollView contentContainerStyle={styles.page}>
-        <View style={styles.head}>
-          {/* Un nom saisi : Barlow, casse normale (règle 4). */}
-          <Text style={styles.name}>{workout.title ?? 'Séance libre'}</Text>
-          {closed ? <SyncMark pending={pendingSync} /> : null}
+        <View style={styles.page}>
+          <Records records={[...records]} />
+
+          <Muscles load={load} silhouette={silhouette} />
+
+          <Deviations outcomes={deviations} counts={summary.counts} />
+
+          {closed ? (
+            <Rating
+              feeling={workout.feeling}
+              sessionRpe={workout.sessionRpe}
+              exercises={rateable}
+              onEdit={() => router.push(`/session/${uuid}/rate`)}
+            />
+          ) : null}
+
+          {closed ? (
+            notes.length > 0 ? (
+              <View style={styles.section}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Note de séance
+                </Text>
+                <Text style={styles.body}>{notes}</Text>
+              </View>
+            ) : null
+          ) : (
+            <Field
+              label="Note de séance"
+              value={notes}
+              onChangeText={setDraft}
+              multiline
+              placeholder="Sensations, douleur, matériel, ce qu’il faudra retenir…"
+              hint="Elle part avec la séance et se lit sur le web."
+            />
+          )}
         </View>
-
-        <Metrics summary={summary} startedAt={workout.startedAt} endedAt={workout.endedAt} />
-
-        <Records records={[...records]} />
-
-        <Muscles load={load} silhouette={silhouette} />
-
-        <Deviations outcomes={deviations} counts={summary.counts} />
-
-        {closed ? (
-          <Rating
-            feeling={workout.feeling}
-            sessionRpe={workout.sessionRpe}
-            exercises={rateable}
-            onEdit={() => router.push(`/session/${uuid}/rate`)}
-          />
-        ) : null}
-
-        {closed ? (
-          notes.length > 0 ? (
-            <View style={styles.section}>
-              <Text accessibilityRole="header" style={styles.sectionTitle}>
-                Note de séance
-              </Text>
-              <Text style={styles.body}>{notes}</Text>
-            </View>
-          ) : null
-        ) : (
-          <Field
-            label="Note de séance"
-            value={notes}
-            onChangeText={setDraft}
-            multiline
-            placeholder="Sensations, douleur, matériel, ce qu’il faudra retenir…"
-            hint="Elle part avec la séance et se lit sur le web."
-          />
-        )}
       </ScrollView>
 
       {/* Le clavier recouvre déjà la barre gestuelle : ne compter que l'un des
@@ -287,6 +307,74 @@ export default function SessionCloseScreen() {
         )}
       </View>
     </View>
+  );
+}
+
+/**
+ * La tête de la clôture, en aplat de l'activité de la séance (#19).
+ *
+ * Elle porte ce que l'en-tête et la première ligne disaient : la date, le titre
+ * de l'écran, le nom de la séance avec l'icône de son activité, et l'état — la
+ * pastille pleine « Faite » une fois clôturée, « À synchroniser » tant que le
+ * push n'a pas abouti. Les chiffres viennent dessous, dans l'aplat.
+ */
+function CloseHero({
+  title,
+  date,
+  name,
+  activities,
+  closed,
+  pendingSync,
+  onBack,
+  children,
+}: {
+  title: string;
+  date: string;
+  name: string;
+  activities: ActivityType[];
+  closed: boolean;
+  pendingSync: boolean;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  const styles = useStyles(sheets);
+  const dominant = activities[0] ?? null;
+  const paint = useActivityPaint(dominant);
+  const on = { color: paint.on };
+
+  return (
+    <Hero
+      activities={activities}
+      onBack={onBack}
+      scrolls
+      badge={
+        // Ce n'est pas une erreur, donc pas de rouge : la séance est en sécurité
+        // en base et attend du réseau. La marque disparaît d'elle-même quand le
+        // push aboutit — la lecture est vive.
+        closed ? (
+          <>
+            {pendingSync ? <HeroBadge label="À synchroniser" activity={dominant} /> : null}
+            <HeroBadge label="Faite" activity={dominant} done />
+          </>
+        ) : null
+      }
+    >
+      {/* Compacte : le titre de l'écran passe en sur-titre, avec la date. En
+          grand, il repoussait la séance elle-même sous le pli. */}
+      <View style={styles.heroHead}>
+        <Text accessibilityRole="header" style={[styles.heroEyebrow, on]}>
+          {`${title} · ${date}`}
+        </Text>
+        <View style={styles.heroName}>
+          {dominant !== null ? (
+            <Icon name={ACTIVITY_ICONS[dominant]} size={20} color={paint.on} />
+          ) : null}
+          {/* Un nom saisi : Barlow, casse normale (règle 4). */}
+          <Text style={[styles.heroNameText, on]}>{name}</Text>
+        </View>
+      </View>
+      {children}
+    </Hero>
   );
 }
 
@@ -395,42 +483,64 @@ function Metrics({
   summary,
   startedAt,
   endedAt,
+  activity,
 }: {
   summary: SessionSummary;
   startedAt: string | null;
   endedAt: string | null;
+  /** L'aplat sur lequel la rangée se pose (#19). */
+  activity: ActivityType | null;
 }) {
   const styles = useStyles(sheets);
+  const paint = useActivityPaint(activity);
   const planned = summary.plannedWorkingSets;
+  const done = summary.workingSets;
   const blank = summary.unmeasuredSets;
-  const legend = [
-    summary.warmupSets > 0 ? `+ ${summary.warmupSets} d’échauffement` : null,
-    blank > 0 ? `+ ${blank} sans valeur` : null,
-    planned > 0 ? `sur ${planned} prévue${planned > 1 ? 's' : ''}` : null,
-  ]
-    .filter((part) => part !== null)
-    .join(' · ');
+  const tonnage = summary.tonnageKg > 0 ? weightParts(summary.tonnageKg) : null;
+  const plural = (count: number) => (count > 1 ? 's' : '');
+  // Ce que les légendes de chaque case disaient, sur une seule ligne sous la
+  // rangée : quatre légendes en colonnes de 70 points se seraient brisées.
+  const notes = [
+    endedAt === null ? 'durée en cours' : null,
+    summary.warmupSets > 0
+      ? `+ ${summary.warmupSets} série${plural(summary.warmupSets)} d’échauffement`
+      : null,
+    blank > 0 ? `+ ${blank} série${plural(blank)} sans valeur` : null,
+    summary.skipped > 0
+      ? `${summary.skipped} exercice${plural(summary.skipped)} sauté${plural(summary.skipped)}`
+      : null,
+  ].filter((part) => part !== null);
 
   return (
-    <View style={styles.metrics}>
-      <Elapsed startedAt={startedAt} endedAt={endedAt} />
-      <Metric
-        label="Tonnage"
-        value={summary.tonnageKg > 0 ? weight(summary.tonnageKg) : '—'}
-        legend={summary.tonnageKg > 0 ? 'séries de travail' : 'aucune charge consignée'}
-      />
-      <Metric
-        label="Séries faites"
-        value={String(summary.workingSets)}
-        legend={legend.length > 0 ? legend : null}
-      />
-      <Metric
-        label="Exercices"
-        value={String(summary.exerciseCount)}
-        legend={
-          summary.skipped > 0 ? `${summary.skipped} sauté${summary.skipped > 1 ? 's' : ''}` : null
-        }
-      />
+    // Une seule rangée de quatre, au filet de l'aplat. La grille de deux sur
+    // deux faisait de la tête la moitié de l'écran, et on veut voir la séance
+    // entière d'un coup d'œil, voire d'une capture.
+    <View style={[styles.metrics, { borderTopColor: paint.line }]}>
+      <View style={styles.stats}>
+        <Elapsed startedAt={startedAt} endedAt={endedAt} paint={paint} />
+        <Stat
+          label="Tonnage"
+          value={tonnage?.value ?? '—'}
+          unit={tonnage?.unit}
+          spoken={tonnage ? weight(summary.tonnageKg) : 'aucune charge consignée'}
+          paint={paint}
+          squeezes
+        />
+        <Stat
+          label="Séries"
+          value={planned > 0 ? `${done}/${planned}` : String(done)}
+          spoken={
+            planned > 0
+              ? `${done} faite${plural(done)} sur ${planned} prévue${plural(planned)}`
+              : `${done} faite${plural(done)}`
+          }
+          paint={paint}
+        />
+        <Stat label="Exercices" value={String(summary.exerciseCount)} paint={paint} />
+      </View>
+      {notes.length > 0 ? (
+        <Text style={[styles.metricsNote, { color: paint.on }]}>{notes.join(' · ')}</Text>
+      ) : null}
     </View>
   );
 }
@@ -455,7 +565,9 @@ function Records({ records }: { records: [string, SessionRecord][] }) {
   }
 
   return (
-    <View style={styles.section}>
+    // Sur le voile rouge (#19) : un record est de l'intensité, la seule
+    // section de l'écran à porter l'accent.
+    <View style={[styles.section, styles.records]}>
       <View style={styles.recordsHead}>
         <Icon name="crown" size={20} color={colors.primaryOnTint} />
         <Text accessibilityRole="header" style={styles.sectionTitle}>
@@ -544,36 +656,73 @@ function recordWording(
  * séance close, l'intervalle s'arrête et la valeur ne bouge plus : c'est la durée
  * qui part au serveur.
  */
-function Elapsed({ startedAt, endedAt }: { startedAt: string | null; endedAt: string | null }) {
+function Elapsed({
+  startedAt,
+  endedAt,
+  paint,
+}: {
+  startedAt: string | null;
+  endedAt: string | null;
+  paint: ActivityPaint;
+}) {
   const seconds = useElapsedSeconds(startedAt, endedAt);
 
   return (
-    <Metric
+    <Stat
       label="Durée"
-      value={seconds === null ? '—' : duration(seconds)}
-      legend={endedAt === null ? 'en cours' : null}
+      value={seconds === null ? '—' : hoursMinutes(seconds)}
+      paint={paint}
+      first
+      squeezes
     />
   );
 }
 
-/** Un chiffre et ce qu'il mesure. Le chiffre d'abord : c'est ce qu'on vient lire. */
-function Metric({
+/**
+ * Un chiffre de la rangée et ce qu'il mesure. Le chiffre d'abord : c'est ce
+ * qu'on vient lire. L'unité est écrite plus petit, pour que « 7534,5 » tienne.
+ */
+function Stat({
   label,
   value,
-  legend,
+  unit,
+  spoken,
+  paint,
+  first = false,
+  squeezes = false,
 }: {
   label: string;
   value: string;
-  legend?: string | null;
+  unit?: string | null;
+  /** Ce que TalkBack lit, quand le chiffre seul dirait mal la chose. */
+  spoken?: string;
+  paint: ActivityPaint;
+  first?: boolean;
+  /** La case peut rétrécir : son chiffre (une durée, un tonnage) s'ajuste. */
+  squeezes?: boolean;
 }) {
   const styles = useStyles(sheets);
+  const on = { color: paint.on };
+
   return (
-    <View accessible accessibilityLabel={`${label} : ${value}`} style={styles.metric}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
+    <View
+      accessible
+      accessibilityLabel={`${label} : ${spoken ?? value}`}
+      style={[
+        styles.stat,
+        squeezes && styles.statSqueezes,
+        !first && [styles.statNext, { borderLeftColor: paint.line }],
+      ]}
+    >
+      <Text style={[styles.statLabel, on]} numberOfLines={1}>
+        {label}
       </Text>
-      {legend ? <Text style={styles.caption}>{legend}</Text> : null}
+      {/* `adjustsFontSizeToFit` protège du seul cas qui déborde : un tonnage à
+          cinq chiffres sur une petite largeur. */}
+      <Text style={[styles.statValue, on]} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+        {unit ? <Text style={styles.statUnit}>{` ${unit}`}</Text> : null}
+      </Text>
     </View>
   );
 }
@@ -730,30 +879,34 @@ function axisValue(axis: DeviationAxis, value: number): string {
   }
 }
 
-/**
- * L'état de synchronisation d'une séance clôturée.
- *
- * Ce n'est pas une erreur, donc pas de rouge : la séance est en sécurité en base
- * et attend du réseau. La marque disparaît d'elle-même quand le push aboutit — la
- * lecture est vive, rien n'a à prévenir l'écran.
- */
-function SyncMark({ pending }: { pending: boolean }) {
-  return pending ? <Chip label="À synchroniser" /> : <Chip label="Synchronisée" tone="done" />;
-}
-
 const sheets = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.bg },
   page: { padding: space[8], gap: space[8] },
   spacer: { flex: 1 },
 
-  head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[4] },
+  // La tête en aplat (#19). Ses couleurs viennent de la peinture de l'activité,
+  // posées à l'appel.
+  heroHead: { gap: space[2], paddingTop: space[1], paddingBottom: space[6] },
+  heroEyebrow: text.eyebrow,
+  heroName: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  heroNameText: { ...text.pageName, flexShrink: 1 },
   name: { ...text.name, color: c.text, flexShrink: 1 },
   body: { ...text.body, color: c.textSecondary },
   caption: { ...text.caption, color: c.textSecondary },
 
-  // Deux colonnes : quatre chiffres en ligne seraient illisibles à cette taille,
-  // et la grille tient sans média-requête — l'app n'a qu'une largeur.
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: layout.hairline },
+  // Quatre chiffres sur une rangée. Chaque case prend la largeur de son
+  // contenu : « 7534,5 kg » a besoin de plus de place que « 5 ».
+  metrics: { borderTopWidth: layout.hairline, paddingBottom: space[5] },
+  stats: { flexDirection: 'row', paddingTop: space[5] },
+  // Seules les cases dont le chiffre s'ajuste (`squeezes`) cèdent de la place :
+  // une case qui rétrécit tronque son libellé, « EXERCI… ».
+  stat: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', gap: space[1] },
+  statSqueezes: { flexShrink: 1, minWidth: 0 },
+  statNext: { paddingLeft: space[4], marginLeft: space[1], borderLeftWidth: layout.hairline },
+  statLabel: text.eyebrow,
+  statValue: text.heroStat,
+  statUnit: text.captionStrong,
+  metricsNote: { ...text.captionStrong, marginTop: space[3] },
 
   // La carte des records. La couronne de la ligne de série, à l'identique et en
   // plus grand — c'est ce qui fait que la carte nomme le symbole, et pas un autre.
@@ -774,20 +927,7 @@ const sheets = themed((c) => ({
   // Le gain s'écrit en rouge : c'est de l'intensité. `primaryOnTint`, le rouge
   // qui écrit, pas celui qui peint.
   recordGain: { ...text.numericMinor, color: c.primaryOnTint },
-  metric: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    gap: space[1],
-    paddingVertical: space[6],
-    paddingHorizontal: space[7],
-    backgroundColor: c.surfaceRaised,
-    borderWidth: layout.hairline,
-    borderColor: c.border,
-  },
-  metricLabel: { ...text.eyebrow, color: c.textSecondary },
-  // Le grand chiffre du design system. `adjustsFontSizeToFit` le protège du seul
-  // cas qui déborde : un tonnage à cinq chiffres sur une petite largeur.
-  metricValue: { ...text.kpi, color: c.text },
+  records: { backgroundColor: c.primaryTint, borderColor: c.primaryTrack },
 
   section: {
     gap: space[4],

@@ -22,7 +22,7 @@
  * ## Le rouge, une seule fois
  *
  * Sur le titre, et nulle part ailleurs. Une panne est un échec, donc
- * `statusMissed` (règle 2) — et non `primary`, qui est l'accent d'une action :
+ * `statusMissedText` (règle 2) — et non `primary`, qui est l'accent d'une action :
  * les deux partagent leur valeur, pas leur sens.
  */
 
@@ -81,7 +81,7 @@ export function Fault({ title, body, detail, action, secondary, testID }: FaultP
 const sheets = themed((c) => ({
   screen: { flex: 1, backgroundColor: c.bg },
   page: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: space[8], gap: space[6] },
-  title: { ...text.sectionTitle, color: c.primaryOnTint },
+  title: { ...text.sectionTitle, color: c.statusMissedText },
   body: { ...text.body, color: c.textSecondary },
   detail: { ...text.caption, color: c.textSecondary },
 }));

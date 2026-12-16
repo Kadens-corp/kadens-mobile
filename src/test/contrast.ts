@@ -1,10 +1,11 @@
 /**
  * Le rapport de contraste WCAG entre deux couleurs (KL-39).
  *
- * Vit dans les aides de test et non dans `@/theme` : l'app ne calcule jamais de
- * contraste à l'exécution — elle pose des tokens, et c'est la suite qui vérifie
- * que les couples posés tiennent. Du code qui n'aurait servi qu'à ça dans le
- * paquet livré serait du poids mort.
+ * Vit dans les aides de test, **à côté** de celui de `@/theme/color.ts` et non à
+ * sa place : depuis les thèmes Kadens, l'app calcule du contraste à l'exécution
+ * pour dériver sa gamme, et une suite qui le vérifierait avec la même fonction
+ * ne vérifierait rien si elle était fausse. Deux écritures de la même formule,
+ * l'une pour faire, l'autre pour contrôler.
  *
  * Formule de `WCAG 2.1 §1.4.3` : luminance relative sRGB, et le rapport
  * `(clair + 0,05) / (sombre + 0,05)`. Les seuils vont avec la taille du texte —

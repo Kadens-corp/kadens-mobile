@@ -118,6 +118,7 @@ export {
   abbrDate,
   DAY_REACH,
   dayOffset,
+  dayStamp,
   dayTitle,
   dayWindow,
   longDate,
@@ -131,6 +132,7 @@ export { closeWorkout } from './close';
 
 export {
   useDayStrip,
+  useSessionActivities,
   useDayWorkouts,
   useElapsedSeconds,
   useExerciseAreas,
@@ -151,7 +153,17 @@ export {
   useWorkout,
   useWorkoutPendingSync,
 } from './hooks';
-export type { ExerciseLibraryView } from './hooks';
+export type { ExerciseLibraryView, StripDay } from './hooks';
+
+export {
+  ACTIVITY_ORDER,
+  exerciseActivity,
+  isCardioOnly,
+  rankActivities,
+  sessionActivities,
+  workoutActivities,
+} from './activities';
+export type { ActivityBook, ActivityCounts } from './activities';
 
 export {
   addExercise,
@@ -286,6 +298,7 @@ export type {
 export { useKeepScreenAwake } from './wake';
 
 export {
+  dayActivitiesQuery,
   dayCountsQuery,
   exerciseAreasQuery,
   exerciseHistoryQuery,
@@ -307,6 +320,7 @@ export {
   prescribedSnapshotQuery,
   runningWorkoutQuery,
   sessionLayoutQuery,
+  loggedActivitiesByWorkout,
   toDayWorkout,
   weekDoneCountQuery,
   weekSetsQuery,

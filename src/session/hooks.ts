@@ -29,6 +29,13 @@ import {
   type TargetArea,
 } from '@/db';
 
+import {
+  activityIdsOf,
+  sessionActivities,
+  workoutActivities,
+  type ActivityBook,
+  type ActivityCounts,
+} from './activities';
 import { type ExerciseAreaBook } from './areas';
 import { dayWindow, type DayCell } from './days';
 import {
@@ -51,7 +58,8 @@ import {
 import { elapsedSeconds } from './summary';
 import { buildWeekLoad, weekBounds, type WeekGlance } from './week';
 import {
-  dayCountsQuery,
+  dayActivitiesQuery,
+  exerciseActivitiesQuery,
   exerciseAreasQuery,
   exerciseHistoryQuery,
   exerciseSetupsQuery,
@@ -59,6 +67,8 @@ import {
   exerciseLanguageQuery,
   exerciseLibraryQuery,
   exerciseNamesQuery,
+  loggedActivitiesByWorkout,
+  loggedActivitiesQuery,
   loggedExercisesQuery,
   loggedSetCountsAllQuery,
   loggedSetCountsQuery,
@@ -114,12 +124,26 @@ export function useDayWorkouts(date: string): DayWorkout[] {
   const { data: rows } = useLiveQuery(workoutsOfDayQuery(date), [date]);
   const { data: counts } = useLiveQuery(loggedSetCountsQuery(date), [date]);
   const pending = usePendingUuids();
+  const logged = useLoggedActivities();
 
   return useMemo(() => {
     const sets = new Map(counts.map((row) => [row.uuid, row.sets]));
 
-    return rows.map((row) => toDayWorkout(row, sets.get(row.uuid) ?? 0, pending.has(row.uuid)));
-  }, [rows, counts, pending]);
+    return rows.map((row) =>
+      toDayWorkout(row, sets.get(row.uuid) ?? 0, pending.has(row.uuid), logged.get(row.uuid)),
+    );
+  }, [rows, counts, pending, logged]);
+}
+
+/**
+ * Les exercices consignés par séance et par activité : ce qui colore une séance
+ * sans programme (`workoutActivities`). Une lecture pour toute la base, partagée
+ * par la liste du jour, la bande et l'historique.
+ */
+function useLoggedActivities(): Map<string, ActivityCounts> {
+  const { data } = useLiveQuery(loggedActivitiesQuery());
+
+  return useMemo(() => loggedActivitiesByWorkout(data), [data]);
 }
 
 /**
@@ -134,12 +158,15 @@ export function usePastWorkouts(): DayWorkout[] {
   const { data: rows } = useLiveQuery(pastWorkoutsQuery());
   const { data: counts } = useLiveQuery(loggedSetCountsAllQuery());
   const pending = usePendingUuids();
+  const logged = useLoggedActivities();
 
   return useMemo(() => {
     const sets = new Map(counts.map((row) => [row.uuid, row.sets]));
 
-    return rows.map((row) => toDayWorkout(row, sets.get(row.uuid) ?? 0, pending.has(row.uuid)));
-  }, [rows, counts, pending]);
+    return rows.map((row) =>
+      toDayWorkout(row, sets.get(row.uuid) ?? 0, pending.has(row.uuid), logged.get(row.uuid)),
+    );
+  }, [rows, counts, pending, logged]);
 }
 
 /**
@@ -432,33 +459,73 @@ export function usePreferences(): Omit<PreferenceRow, 'id'> {
             autoRest: row.autoRest,
             silhouette: row.silhouette,
             theme: row.theme,
+            palette: row.palette,
           }
         : DEFAULT_PREFERENCES,
     [row],
   );
 }
 
+/** Un jour de la bande : sa case, et la marque de chacune de ses séances. */
+export type StripDay = DayCell & {
+  total: number;
+  /**
+   * L'activité dominante de chaque séance du jour, dans l'ordre de la liste
+   * (#19). `null` : une séance sans activité connue, qui se marque au neutre.
+   */
+  marks: (ActivityType | null)[];
+};
+
 /**
- * La bande de jours, chacun sachant s'il porte des séances.
+ * La bande de jours, chacun sachant quelles séances il porte.
  *
  * Elle s'étend sur la fenêtre du dernier pull (`dayWindow`), relue en vif : le
  * premier pull d'un téléphone fraîchement appairé allonge la bande sans qu'on
  * ait à rouvrir l'écran.
  */
-export function useDayStrip(today: string): (DayCell & { total: number })[] {
+export function useDayStrip(today: string): StripDay[] {
   const { data: synced } = useLiveQuery(syncWindowQuery());
   const from = synced[0]?.from ?? null;
   const to = synced[0]?.to ?? null;
   const cells = useMemo(() => dayWindow(today, { from, to }), [today, from, to]);
   const first = cells[0].date;
   const last = cells[cells.length - 1].date;
-  const { data: counts } = useLiveQuery(dayCountsQuery(first, last), [first, last]);
+  const { data: rows } = useLiveQuery(dayActivitiesQuery(first, last), [first, last]);
+  const logged = useLoggedActivities();
 
   return useMemo(() => {
-    const totals = new Map(counts.map((row) => [row.date, row.total]));
+    const marks = new Map<string, (ActivityType | null)[]>();
 
-    return cells.map((cell) => ({ ...cell, total: totals.get(cell.date) ?? 0 }));
-  }, [cells, counts]);
+    for (const row of rows) {
+      const day = marks.get(row.date) ?? [];
+      day.push(workoutActivities(row.programDigest, logged.get(row.uuid))[0] ?? null);
+      marks.set(row.date, day);
+    }
+
+    return cells.map((cell) => {
+      const day = marks.get(cell.date) ?? [];
+
+      return { ...cell, total: day.length, marks: day };
+    });
+  }, [cells, rows, logged]);
+}
+
+/**
+ * L'activité des exercices d'une séance ouverte, et la sienne (#19).
+ *
+ * Même patron que `useSessionHistory` : la clé de dépendance est la liste triée
+ * des exercices, la lecture ne se remonte donc pas à chaque série cochée.
+ */
+export function useSessionActivities(program: SessionProgram): {
+  book: ActivityBook;
+  activities: ActivityType[];
+} {
+  const ids = useMemo(() => activityIdsOf(program), [program]);
+  const key = ids.join(',');
+  const { data } = useLiveQuery(exerciseActivitiesQuery(ids), [key]);
+  const book = useMemo(() => new Map(data.map((row) => [row.id, row.activity])), [data]);
+
+  return useMemo(() => ({ book, activities: sessionActivities(program, book) }), [book, program]);
 }
 
 /**

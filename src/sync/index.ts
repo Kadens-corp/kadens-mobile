@@ -75,5 +75,7 @@ export {
 
 export { readScheduleDocument } from './document';
 
+export { digestProgram } from './digest';
+
 export type { PullReport } from './pull';
 export type { PushReport } from './push';
