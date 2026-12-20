@@ -4,6 +4,7 @@ import { bootstrap, describeError, getSession, isTransient } from '@/api';
 import { getSyncState } from '@/db';
 
 import { applyBootstrap, type PullReport } from './pull';
+import { refreshBadgeShelf } from './badges';
 import { pushPending, type PushReport } from './push';
 
 /**
@@ -201,6 +202,10 @@ async function run(trigger: SyncTrigger): Promise<SyncOutcome> {
     // seule des deux que le serveur sait relire est la sienne (§6.5).
     const payload = await bootstrap(state?.serverTime ?? null);
     const pull = applyBootstrap(payload);
+
+    // #145 — la vitrine des badges, qui ne bouge qu'au gain d'un badge : un
+    // `304` la plupart du temps. Ne lève jamais, elle ne fait pas échouer le cycle.
+    await refreshBadgeShelf();
 
     publish({
       phase: 'idle',

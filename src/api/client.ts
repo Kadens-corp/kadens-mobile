@@ -62,11 +62,18 @@ export interface RequestOptions {
   attempts?: number;
   /** Annulation par l'appelant (écran quitté). Distincte du timeout. */
   signal?: AbortSignal;
+  /**
+   * L'empreinte de la copie qu'on a déjà (`If-None-Match`). Le serveur répond
+   * `304` sans corps tant qu'elle est à jour (`GET /api/badges`, #145).
+   */
+  ifNoneMatch?: string | null;
 }
 
 export interface ApiResponse<T> {
   status: number;
   data: T;
+  /** L'`ETag` de la réponse, s'il y en a un. */
+  etag?: string | null;
 }
 
 /**
@@ -157,6 +164,7 @@ async function attemptOnce<T>(
   token: string | null,
   timeoutMs: number,
   external: AbortSignal | undefined,
+  ifNoneMatch: string | null | undefined,
 ): Promise<ApiResponse<T>> {
   if (external?.aborted) {
     throw new AbortError(method, path);
@@ -183,6 +191,10 @@ async function attemptOnce<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
+  if (ifNoneMatch) {
+    headers['If-None-Match'] = ifNoneMatch;
+  }
+
   let response: Response;
   let text: string;
 
@@ -196,7 +208,7 @@ async function attemptOnce<T>(
 
     // Le corps se lit dans le même `try` : une connexion coupée en cours de
     // lecture est un incident réseau, pas une réponse.
-    text = response.status === 204 ? '' : await response.text();
+    text = response.status === 204 || response.status === 304 ? '' : await response.text();
   } catch (cause) {
     if (timedOut) {
       throw new TimeoutError(method, path, timeoutMs);
@@ -213,6 +225,12 @@ async function attemptOnce<T>(
   }
 
   const parsed = parseJson(text);
+  const etag = response.headers.get('ETag');
+
+  // Pas modifié : la copie du client est la bonne, rien à lire.
+  if (response.status === 304) {
+    return { status: 304, data: null as T, etag: etag ?? ifNoneMatch ?? null };
+  }
 
   if (!response.ok) {
     throw toApiError(method, path, response.status, parsed, retryAfterSeconds(response));
@@ -220,7 +238,7 @@ async function attemptOnce<T>(
 
   // Un `204` (logout, delete) n'a pas de corps : `null` est la bonne valeur, et
   // les endpoints concernés sont typés `void`.
-  return { status: response.status, data: parsed as T };
+  return { status: response.status, data: parsed as T, etag };
 }
 
 /**
@@ -232,7 +250,7 @@ async function attemptOnce<T>(
  */
 export async function request<T>(options: RequestOptions): Promise<ApiResponse<T>> {
   const method = options.method ?? 'GET';
-  const { path, body, query, signal } = options;
+  const { path, body, query, signal, ifNoneMatch } = options;
   const authenticated = options.auth !== false;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const attempts = options.attempts ?? (IDEMPOTENT.includes(method) ? 3 : 1);
@@ -265,7 +283,7 @@ export async function request<T>(options: RequestOptions): Promise<ApiResponse<T
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
-      return await attemptOnce<T>(method, path, url, body, token, timeoutMs, signal);
+      return await attemptOnce<T>(method, path, url, body, token, timeoutMs, signal, ifNoneMatch);
     } catch (error) {
       lastError = error;
 

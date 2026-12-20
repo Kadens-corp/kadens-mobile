@@ -247,3 +247,70 @@ export type MutationPayload =
   | { uuid: string; exerciseId?: never; messageId?: never }
   | { exerciseId: number; uuid?: never; messageId?: never }
   | { messageId: number; uuid?: never; exerciseId?: never };
+
+// --- Badges (#145) ---------------------------------------------------------
+
+/** Famille d'un badge : elle choisit la silhouette et la variante d'animation. */
+export type BadgeFamily = 'title' | 'tier' | 'event' | 'feat';
+
+/**
+ * Un badge tout juste gagné, tel que le rend la réponse du `PUT` (§6.8). Le
+ * serveur décide, seul : l'app ne recalcule aucune règle, elle célèbre.
+ */
+export interface BadgeUnlock {
+  key: string;
+  family: BadgeFamily;
+  name: string;
+  description: string;
+  level: number;
+  levelLabel: string | null;
+  /** Titres seulement. */
+  league?: string;
+  /** Un secret qu'on vient de trouver : un secret caché n'arrive jamais ici. */
+  secret: boolean;
+  awardedAt: string;
+  svg: string | null;
+  next: { level: number; label: string | null; progress: number | null } | null;
+}
+
+/** Une carte de la vitrine (§6.13) : un badge gagné, ou public et à gagner. */
+export interface BadgeCard {
+  key: string;
+  family: BadgeFamily;
+  name: string;
+  description: string;
+  earned: boolean;
+  level: number;
+  label: string;
+  date: string | null;
+  levels: { label: string; date: string | null }[];
+  progress: { current: string; next: string; ratio: number } | null;
+  svg: string | null;
+}
+
+export interface BadgeTitle {
+  key: string;
+  name: string;
+  description: string;
+  state: 'mine' | 'beat' | 'vacant';
+  holder: string | null;
+  value: string | null;
+  since: string | null;
+  svg: string | null;
+}
+
+/** `GET /api/badges` : la vitrine, la même que l'onglet du profil web. */
+export interface BadgeShelf {
+  enabled: boolean;
+  titlesHeld?: number;
+  secretsLeft?: number;
+  seal?: string | null;
+  leagues?: {
+    name: string;
+    active: boolean;
+    titles: BadgeTitle[];
+    former: { name: string; value: string; since: string; until: string }[];
+  }[];
+  earned?: BadgeCard[];
+  locked?: { family: string; badges: BadgeCard[] }[];
+}

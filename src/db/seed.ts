@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 
 import { db } from './client';
 import {
+  badgeCelebration,
+  badgeShelf,
   customMessage,
   exercise,
   exerciseHistory,
@@ -689,6 +691,10 @@ function wipe(tx: Parameters<Parameters<typeof db.transaction>[0]>[0]): void {
   // Se retélécharge aussi (`messages`). Un « vu » pas encore poussé a sa
   // mutation en file, même garde que le réglage ci-dessus.
   tx.delete(customMessage).where(all).run();
+  // Badges (#145) : la vitrine se retélécharge ; les déblocages pas encore joués
+  // partent avec le compte, ils n'appartiennent qu'à lui.
+  tx.delete(badgeShelf).where(all).run();
+  tx.delete(badgeCelebration).where(all).run();
   tx.delete(exercise).where(all).run();
   tx.delete(syncState).where(all).run();
 }

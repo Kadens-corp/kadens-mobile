@@ -120,6 +120,13 @@
       "when": 1797319580156,
       "tag": "0016_theme_palette",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797809027481,
+      "tag": "0017_badges",
+      "breakpoints": true
     }
   ]
 }

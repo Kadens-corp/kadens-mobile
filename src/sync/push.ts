@@ -12,6 +12,7 @@ import {
 } from '@/api';
 import { db, exerciseSetup, nowIso, patchSyncState, type MutationRow } from '@/db';
 
+import { queueUnlocks } from './badges';
 import { readScheduleDocument } from './document';
 import {
   dropMutation,
@@ -187,9 +188,12 @@ async function send(mutation: MutationRow): Promise<'created' | 'updated' | 'del
     return 'moot';
   }
 
-  return (await putSchedule(uuid, document satisfies ScheduleUpsertInput)).created
-    ? 'created'
-    : 'updated';
+  const result = await putSchedule(uuid, document satisfies ScheduleUpsertInput);
+
+  // #145 — ce que la séance vient de faire gagner, pour l'écran de déblocage.
+  queueUnlocks(result.badges);
+
+  return result.created ? 'created' : 'updated';
 }
 
 /**

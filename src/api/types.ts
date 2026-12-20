@@ -24,6 +24,11 @@ import type {
   PerformanceRepMax,
   PerformanceSession,
   PlanRef,
+  BadgeCard,
+  BadgeFamily,
+  BadgeShelf,
+  BadgeTitle,
+  BadgeUnlock,
   PrescribedBlock,
   ScheduledStatus,
   SetType,
@@ -372,4 +377,13 @@ export interface ScheduleUpsertInput {
 export interface ScheduleUpsertResult {
   created: boolean;
   workout: ScheduledWorkoutPayload;
+  /** Les badges que ce `PUT` vient de faire gagner (#145), vide le plus souvent. */
+  badges: BadgeUnlockPayload[];
 }
+
+/** Les formes des badges vivent dans `@/db`, qui les stocke telles qu'elles arrivent. */
+export type { BadgeFamily };
+export type BadgeUnlockPayload = BadgeUnlock;
+export type BadgeCardPayload = BadgeCard;
+export type BadgeTitlePayload = BadgeTitle;
+export type BadgeShelfPayload = BadgeShelf;

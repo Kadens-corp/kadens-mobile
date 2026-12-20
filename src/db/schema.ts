@@ -4,6 +4,7 @@ import {
   index,
   integer,
   primaryKey,
+  uniqueIndex,
   real,
   sqliteTable,
   text,
@@ -11,6 +12,8 @@ import {
 
 import type {
   ActivityType,
+  BadgeShelf,
+  BadgeUnlock,
   BodySilhouette,
   ActivityColors,
   ExerciseLanguage,
@@ -208,6 +211,48 @@ export const customMessage = sqliteTable('custom_message', {
   endsOn: text('ends_on').notNull(),
   seenAt: text('seen_at'),
 });
+
+// --- Badges (#145) ------------------------------------------------------------
+
+/**
+ * Les badges à célébrer : ce que les réponses du `PUT /api/schedule/{uuid}` ont
+ * fait gagner, en attendant que l'écran de déblocage les joue. Le serveur les a
+ * déjà marqués célébrés en les rendant : cette file est la seule trace qu'il en
+ * reste ici, et elle ne repart jamais vers lui.
+ *
+ * Une ligne par badge et par niveau : une réponse rejouée (coupure entre
+ * l'envoi et la lecture) retombe sur la même ligne. `shownAt` posé = joué, la
+ * ligne reste pour ne pas rejouer un niveau qu'une seconde réponse redonnerait.
+ */
+export const badgeCelebration = sqliteTable(
+  'badge_celebration',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    badgeKey: text('badge_key').notNull(),
+    level: integer('level').notNull(),
+    payload: text('payload', { mode: 'json' }).$type<BadgeUnlock>().notNull(),
+    receivedAt: text('received_at').notNull(),
+    shownAt: text('shown_at'),
+  },
+  (table) => [
+    uniqueIndex('badge_celebration_level').on(table.badgeKey, table.level),
+    index('badge_celebration_pending').on(table.shownAt),
+  ],
+);
+
+/**
+ * La vitrine des badges (`GET /api/badges`), une seule ligne : le document tel
+ * qu'il arrive, et son `ETag`. Hors ligne, c'est elle qu'on lit ; à la synchro,
+ * l'empreinte part en `If-None-Match` et un `304` laisse tout en place.
+ */
+export const badgeShelf = sqliteTable('badge_shelf', {
+  id: integer('id').primaryKey(),
+  etag: text('etag'),
+  payload: text('payload', { mode: 'json' }).$type<BadgeShelf>().notNull(),
+  fetchedAt: text('fetched_at').notNull(),
+});
+
+export const BADGE_SHELF_ID = 1;
 
 // --- La séance datée : le prévu et le réalisé --------------------------------
 
@@ -615,6 +660,8 @@ export type ExerciseInsert = typeof exercise.$inferInsert;
 export type ExerciseHistoryRow = typeof exerciseHistory.$inferSelect;
 export type ExerciseSetupRow = typeof exerciseSetup.$inferSelect;
 export type CustomMessageRow = typeof customMessage.$inferSelect;
+export type BadgeCelebrationRow = typeof badgeCelebration.$inferSelect;
+export type BadgeShelfRow = typeof badgeShelf.$inferSelect;
 export type ScheduledWorkoutRow = typeof scheduledWorkout.$inferSelect;
 export type ScheduledWorkoutInsert = typeof scheduledWorkout.$inferInsert;
 export type PrescribedSnapshotRow = typeof prescribedSnapshot.$inferSelect;

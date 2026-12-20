@@ -45,6 +45,9 @@ export { localDate, nowIso } from './time';
 export { isUuidv7, uuidv7 } from './uuid';
 
 export {
+  BADGE_SHELF_ID,
+  badgeCelebration,
+  badgeShelf,
   customMessage,
   exercise,
   exerciseHistory,
@@ -62,6 +65,8 @@ export {
 } from './schema';
 
 export type {
+  BadgeCelebrationRow,
+  BadgeShelfRow,
   CustomMessageRow,
   ExerciseHistoryRow,
   ExerciseInsert,
@@ -82,6 +87,11 @@ export type {
 
 export type {
   ActivityColors,
+  BadgeCard,
+  BadgeFamily,
+  BadgeShelf,
+  BadgeTitle,
+  BadgeUnlock,
   ActivityType,
   BlockRole,
   BodySilhouette,

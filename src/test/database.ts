@@ -43,6 +43,9 @@ const TABLES = [
   'exercise',
   'sync_state',
   'preference',
+  'custom_message',
+  'badge_celebration',
+  'badge_shelf',
 ];
 
 let schemaApplied = false;

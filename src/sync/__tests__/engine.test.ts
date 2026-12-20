@@ -75,11 +75,17 @@ describe("l'ordre du cycle", () => {
         body: scheduledWorkoutPayload(UUID),
       }),
       'GET /api/bootstrap': () => bootstrapRoute({ schedule: [scheduledWorkoutPayload(UUID)] }),
+      'GET /api/badges': () => ({ status: 304 }),
     });
 
     const outcome = await syncNow('manual');
 
-    expect(sequence()).toEqual([`PUT /api/schedule/${UUID}`, 'GET /api/bootstrap']);
+    // La vitrine des badges (#145) ferme le cycle, après le pull.
+    expect(sequence()).toEqual([
+      `PUT /api/schedule/${UUID}`,
+      'GET /api/bootstrap',
+      'GET /api/badges',
+    ]);
     expect(outcome.ok).toBe(true);
     expect(listMutations()).toHaveLength(0);
   });

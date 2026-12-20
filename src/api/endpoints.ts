@@ -17,6 +17,8 @@ import { ApiError } from './errors';
 import type {
   AppVersionPayload,
   AuthPayload,
+  BadgeShelfPayload,
+  BadgeUnlockPayload,
   BootstrapPayload,
   ExerciseSetupPayload,
   ExerciseHistoryPayload,
@@ -195,14 +197,19 @@ export async function putSchedule(
   document: ScheduleUpsertInput,
   signal?: AbortSignal,
 ): Promise<ScheduleUpsertResult> {
-  const response: ApiResponse<ScheduledWorkoutPayload> = await request({
-    method: 'PUT',
-    path: `/api/schedule/${uuid}`,
-    body: document,
-    signal,
-  });
+  const response: ApiResponse<ScheduledWorkoutPayload & { badges?: BadgeUnlockPayload[] }> =
+    await request({
+      method: 'PUT',
+      path: `/api/schedule/${uuid}`,
+      body: document,
+      signal,
+    });
 
-  return { created: response.status === 201, workout: response.data };
+  // `badges` ne fait pas partie de la séance : on le sort du document, qui
+  // reste exactement celui du `GET`. Un serveur d'avant #145 ne l'envoie pas.
+  const { badges = [], ...workout } = response.data;
+
+  return { created: response.status === 201, workout, badges };
 }
 
 /**
@@ -226,4 +233,25 @@ export async function deleteSchedule(uuid: string, signal?: AbortSignal): Promis
 
     throw error;
   }
+}
+
+/**
+ * La vitrine des badges (#145, §6.13), dessins compris. Elle pèse, et ne bouge
+ * qu'au gain d'un badge : on renvoie l'empreinte de la copie locale, et un `304`
+ * rend `null` — la copie est à jour, rien à écrire.
+ */
+export async function badgeShelf(
+  etag: string | null,
+  signal?: AbortSignal,
+): Promise<{ shelf: BadgeShelfPayload; etag: string | null } | null> {
+  const response = await request<BadgeShelfPayload>({
+    path: '/api/badges',
+    ifNoneMatch: etag,
+    timeoutMs: BOOTSTRAP_TIMEOUT_MS,
+    // Pas de rejeu : la vitrine n'est jamais urgente, le cycle suivant la relira.
+    attempts: 1,
+    signal,
+  });
+
+  return response.status === 304 ? null : { shelf: response.data, etag: response.etag ?? null };
 }

@@ -46,6 +46,7 @@ export type { PairingQrPayload } from './pairingQr';
 
 export {
   appVersion,
+  badgeShelf,
   bootstrap,
   deleteSchedule,
   exerciseHistory,
@@ -82,6 +83,11 @@ export type {
   ApiUser,
   AppVersionPayload,
   AuthPayload,
+  BadgeCardPayload,
+  BadgeFamily,
+  BadgeShelfPayload,
+  BadgeTitlePayload,
+  BadgeUnlockPayload,
   BootstrapPayload,
   BootstrapWindow,
   CustomMessagePayload,
