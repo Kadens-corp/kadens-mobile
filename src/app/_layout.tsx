@@ -1,20 +1,22 @@
-import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
+import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Modal } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { restoreSession, setApiBaseUrl, useSession } from '@/api';
-import { Fault } from '@/components';
-import { getSyncState, useDatabaseMigrations } from '@/db';
-import { initRestNotifications } from '@/session';
+import { BadgeUnlock, Fault } from '@/components';
+import { getPreferences, getSyncState, useDatabaseMigrations } from '@/db';
+import { initRestNotifications, markUnlocksShown, usePendingUnlocks } from '@/session';
 import { useAppVersionCheck, useSyncTriggers } from '@/sync';
 import {
   themed,
   ThemeProvider,
   useKadensFonts,
+  useReducedMotion,
   useStyles,
   useSystemBackground,
   useTheme,
@@ -236,6 +238,7 @@ function RootScreens() {
             <Stack.Screen name="session/[uuid]/index" />
             <Stack.Screen name="session/[uuid]/close" />
             <Stack.Screen name="session/[uuid]/rate" />
+            <Stack.Screen name="badges" />
           </Stack.Protected>
 
           <Stack.Protected guard={signedIn && session.awaitingFirstSync}>
@@ -248,6 +251,7 @@ function RootScreens() {
             <Stack.Screen name="login-password" />
           </Stack.Protected>
         </Stack>
+        {readyForApp && <BadgeCelebrations />}
         <KadensStatusBar />
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -358,3 +362,51 @@ const sheets = themed((c) => ({
   root: { flex: 1 },
   stackContent: { backgroundColor: c.bg },
 }));
+
+/**
+ * L'écran de déblocage des badges (#145), monté une fois pour toute l'app : il
+ * se joue dès qu'un badge attend dans la file (`badge_celebration`), un par un,
+ * dans l'ordre d'arrivée. Sur l'écran de clôture si la synchro est passée en
+ * ligne, à la synchro suivante sinon.
+ *
+ * **Jamais pendant une séance en cours** : on n'interrompt pas quelqu'un barre
+ * en main. L'écran de clôture et celui du ressenti, eux, l'accueillent.
+ *
+ * L'impact vibre par `expo-haptics`, sauf si la vibration est coupée dans les
+ * réglages : un seul interrupteur pour tout ce qui vibre.
+ */
+function BadgeCelebrations() {
+  const pending = usePendingUnlocks();
+  const pathname = usePathname();
+  const reduced = useReducedMotion();
+  const current = pending[0];
+  const live = /^\/session\/[^/]+$/.test(pathname);
+
+  if (current === undefined || live) {
+    return null;
+  }
+
+  const done = () => markUnlocksShown([current.id]);
+
+  return (
+    <Modal
+      visible
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={done}
+    >
+      <BadgeUnlock
+        key={current.id}
+        badge={current.badge}
+        reduced={reduced}
+        onContinue={done}
+        onImpact={() => {
+          if (getPreferences().vibrate) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
+          }
+        }}
+      />
+    </Modal>
+  );
+}

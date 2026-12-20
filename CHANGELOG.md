@@ -11,6 +11,23 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Ajouté
+
+- **Les badges** (#145). Une séance terminée qui fait gagner un badge ouvre
+  l'écran de déblocage : la médaille tombe en tournant et s'écrase, flash,
+  secousse et confettis, le ruban se déroule et le nom arrive lettre par
+  lettre, puis le niveau et la jauge du suivant. Un exploit s'abat comme un
+  tampon, un titre descend comme une bannière. Le téléphone vibre à l'impact,
+  sauf si la vibration est coupée dans les réglages. Hors ligne, le déblocage
+  se joue à la synchronisation suivante ; jamais pendant une séance en cours.
+- **La vitrine des badges**, depuis « Badges » en haut de l'Historique : les
+  titres de la ligue (le tien, ceux à battre avec leur détenteur), les badges
+  gagnés, un cachet de cire par secret à trouver et les badges à gagner, grisés,
+  avec la progression d'un palier. Chaque badge s'ouvre en grand avec ses
+  niveaux datés. Elle se lit hors ligne, telle qu'à la dernière synchronisation.
+  Nécessite un serveur avec les badges ; nouvelle dépendance native
+  (`expo-haptics`), donc une nouvelle installation de l'app.
+
 ## [1.8.0] - 2026-12-16
 
 ### Ajouté

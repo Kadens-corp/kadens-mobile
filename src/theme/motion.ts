@@ -31,6 +31,13 @@
  * 3. **« Réduire les animations » les éteint tous**, et ils sautent alors à leur
  *    état final — l'information reste, seul le mouvement part.
  *
+ * **Une scène à part : le déblocage d'un badge** (#145, `BadgeUnlock`). Ce
+ * n'est pas un accusé de réception mais une fête de trois secondes, jouée hors
+ * séance, dans une modale à elle : elle a ses propres temps et ne passe pas par
+ * `useEntrance`. Elle tient les deux autres règles (pilote natif, `transform` et
+ * `opacity`, la jauge mise à part) et « Réduire les animations » l'affiche
+ * directement dans son état final.
+ *
  * Toujours aucun `LayoutAnimation`, et ce n'est pas un oubli.
  *
  * **La valeur de départ est « pas de réduction », et elle se corrige au premier

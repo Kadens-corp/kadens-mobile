@@ -18,6 +18,7 @@ import {
   feelingLabel,
   longDate,
   targetAreaLabel,
+  useBadgeShelf,
   usePastWorkouts,
   usePreferences,
   useToday,
@@ -72,7 +73,7 @@ export default function HistoryScreen() {
 
   return (
     <View style={styles.screen}>
-      <Header eyebrow="30 derniers jours" title="Historique" />
+      <Header eyebrow="30 derniers jours" title="Historique" right={<BadgesLink />} />
 
       <ScrollView contentContainerStyle={styles.page}>
         {workouts.length > 0 ? (
@@ -97,6 +98,33 @@ export default function HistoryScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/**
+ * L'entrée de la vitrine des badges (#145) : ce qu'on a gagné en s'entraînant
+ * se range à côté de ce qu'on a fait. Rien tant que le jeu n'est pas lancé.
+ */
+function BadgesLink() {
+  const styles = useStyles(sheets);
+  const shelf = useBadgeShelf();
+
+  if (shelf === null || !shelf.enabled) {
+    return null;
+  }
+
+  const won = shelf.earned?.length ?? 0;
+
+  return (
+    <Pressable
+      onPress={() => router.push('/badges')}
+      accessibilityRole="button"
+      accessibilityLabel={`Badges, ${won} gagné${won > 1 ? 's' : ''}`}
+      hitSlop={12}
+      style={({ pressed }) => [styles.badgesLink, pressed && styles.rowPressed]}
+    >
+      <Text style={styles.badgesLinkLabel}>Badges · {won}</Text>
+    </Pressable>
   );
 }
 
@@ -314,6 +342,8 @@ const sheets = themed((c) => ({
     backgroundColor: c.surfaceRaised,
   },
   rowPressed: { opacity: 0.85 },
+  badgesLink: { minHeight: 44, justifyContent: 'center' as const, paddingHorizontal: space[2] },
+  badgesLinkLabel: { ...text.action, color: c.text },
   stamp: { width: 58, alignItems: 'center', justifyContent: 'center', gap: space[1] },
   stampWeekday: { ...text.eyebrow, color: c.textSecondary },
   stampDay: { ...text.sectionTitle, color: c.text },

@@ -1,0 +1,625 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
+
+import type { BadgeUnlock as Unlock } from '@/db';
+import { fontFamily, letterSpacing, useColors } from '@/theme';
+
+import { BadgeArt } from './BadgeArt';
+
+export interface BadgeUnlockProps {
+  badge: Unlock;
+  /** « Continuer » : la scène suivante, ou la fin. */
+  onContinue: () => void;
+  /** L'impact de la médaille, pour le retour haptique (vers 1,2 s). */
+  onImpact?: () => void;
+  /** « Réduire les animations » : tout s'affiche dans son état final. */
+  reduced?: boolean;
+}
+
+/** Les temps de la scène, en millisecondes : ceux de la maquette et du web. */
+const T = {
+  impact: 1200,
+  ribbon: 1700,
+  letters: 1850,
+  letterStep: 60,
+  text: 2350,
+  bar: 2600,
+  button: 3000,
+};
+
+const PIECES = 30;
+
+/**
+ * L'écran de déblocage d'un badge (#145), environ trois secondes : les rayons
+ * tournent, la médaille tombe en tournant comme une pièce et s'écrase, flash,
+ * secousse, ondes de choc et confettis, le ruban se déroule et le nom arrive
+ * lettre par lettre, puis le niveau, la jauge du suivant et « Continuer ».
+ * Un exploit s'abat comme un tampon (sur son disque de papier, l'encre se lit
+ * mal sur la nuit), un titre descend comme une bannière.
+ *
+ * Tout passe par l'`Animated` du cœur et le pilote natif (`transform`,
+ * `opacity`), comme le reste de l'app (`theme/motion.ts`) ; seule la jauge,
+ * mise à l'échelle, garde sa largeur. La scène est remontée à chaque badge
+ * (`key`), si bien qu'elle se rejoue sans rien remettre à zéro.
+ */
+export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: BadgeUnlockProps) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { width: screen } = useWindowDimensions();
+  const letters = useMemo(() => Array.from(badge.name.toUpperCase()), [badge.name]);
+  const nameSize = Math.min(52, Math.floor((screen - 120) / Math.max(4, letters.length * 0.5)));
+
+  // Créées une fois : la scène est remontée par badge, jamais rejouée en place.
+  const [v] = useState(() => ({
+    rays: new Animated.Value(reduced ? 1 : 0),
+    spin: new Animated.Value(0),
+    coin: new Animated.Value(reduced ? 1 : 0),
+    impact: new Animated.Value(reduced ? 1 : 0),
+    shake: new Animated.Value(0),
+    burst: new Animated.Value(reduced ? 1 : 0),
+    ribbon: new Animated.Value(reduced ? 1 : 0),
+    letters: letters.map(() => new Animated.Value(reduced ? 1 : 0)),
+    text: new Animated.Value(reduced ? 1 : 0),
+    bar: new Animated.Value(reduced ? 1 : 0),
+    button: new Animated.Value(reduced ? 1 : 0),
+  }));
+
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: PIECES }, (_, i) => ({
+        size: [4, 6, 8, 10][i % 4],
+        long: i % 3 === 0,
+        color: [c.badgeGold, c.badgeGoldLight, c.badgeGoldDeep, c.badgeCream, c.badgeRibbon][i % 5],
+        dx: (scatter(i, 1) - 0.5) * 420,
+        dy: (scatter(i, 2) - 0.6) * 360,
+        r: (scatter(i, 3) - 0.5) * 520,
+      })),
+    [c],
+  );
+
+  useEffect(() => {
+    if (reduced) {
+      return;
+    }
+
+    const native = { useNativeDriver: true };
+    const at = (ms: number, animation: Animated.CompositeAnimation) =>
+      Animated.sequence([Animated.delay(ms), animation]);
+    const coin =
+      badge.family === 'feat'
+        ? { delay: 750, duration: 700 }
+        : badge.family === 'title'
+          ? { delay: 550, duration: 900 }
+          : { delay: 450, duration: 1050 };
+
+    const spin = Animated.loop(
+      Animated.timing(v.spin, { toValue: 1, duration: 24000, easing: Easing.linear, ...native }),
+    );
+
+    const scene = Animated.parallel([
+      at(300, Animated.timing(v.rays, { toValue: 1, duration: 600, ...native })),
+      at(
+        coin.delay,
+        Animated.timing(v.coin, {
+          toValue: 1,
+          duration: coin.duration,
+          easing: Easing.bezier(0.25, 0.75, 0.3, 1),
+          ...native,
+        }),
+      ),
+      at(T.impact, Animated.timing(v.impact, { toValue: 1, duration: 900, ...native })),
+      at(
+        T.impact,
+        Animated.timing(v.shake, { toValue: 1, duration: 320, easing: Easing.linear, ...native }),
+      ),
+      at(
+        T.impact,
+        Animated.timing(v.burst, {
+          toValue: 1,
+          duration: 1300,
+          easing: Easing.bezier(0.15, 0.7, 0.4, 1),
+          ...native,
+        }),
+      ),
+      at(
+        T.ribbon,
+        Animated.timing(v.ribbon, {
+          toValue: 1,
+          duration: 450,
+          easing: Easing.bezier(0.3, 1.3, 0.5, 1),
+          ...native,
+        }),
+      ),
+      ...v.letters.map((value, i) =>
+        at(
+          T.letters + i * T.letterStep,
+          Animated.timing(value, {
+            toValue: 1,
+            duration: 350,
+            easing: Easing.bezier(0.2, 1.4, 0.4, 1),
+            ...native,
+          }),
+        ),
+      ),
+      at(T.text, Animated.timing(v.text, { toValue: 1, duration: 500, ...native })),
+      at(
+        T.bar,
+        Animated.timing(v.bar, {
+          toValue: 1,
+          duration: 1000,
+          easing: Easing.bezier(0.6, 0, 0.2, 1),
+          ...native,
+        }),
+      ),
+      at(
+        T.button,
+        Animated.timing(v.button, {
+          toValue: 1,
+          duration: 500,
+          easing: Easing.bezier(0.2, 1.2, 0.4, 1),
+          ...native,
+        }),
+      ),
+    ]);
+
+    const impact = setTimeout(() => onImpact?.(), T.impact);
+
+    spin.start();
+    scene.start();
+
+    return () => {
+      clearTimeout(impact);
+      spin.stop();
+      scene.stop();
+    };
+    // Une scène se joue une fois, au montage : elle est remontée par badge.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const coinStyle = coinMotion(badge.family, v.coin);
+  const shake = {
+    transform: [
+      {
+        translateX: v.shake.interpolate({
+          inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1],
+          outputRange: [0, -6, 5, -4, 3, 0],
+        }),
+      },
+      {
+        translateY: v.shake.interpolate({
+          inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1],
+          outputRange: [0, 4, -5, 3, -2, 0],
+        }),
+      },
+    ],
+  };
+  const fadeUp = (value: Animated.Value, distance: number) => ({
+    opacity: value,
+    transform: [
+      { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) },
+    ],
+  });
+  const progress = badge.next?.progress ?? null;
+  const top =
+    badge.family === 'title'
+      ? 'Nouveau titre'
+      : badge.secret
+        ? 'Secret découvert'
+        : 'Nouveau badge';
+  const centre = { left: screen / 2, top: '36%' as const };
+
+  return (
+    <View style={[styles.root, { backgroundColor: c.badgeNight }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, shake]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.rays,
+            centre,
+            {
+              opacity: v.rays,
+              transform: [
+                { translateX: -380 },
+                { translateY: -380 },
+                { scale: v.rays.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
+                {
+                  rotate: v.spin.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ['0deg', '360deg'],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <Rays gold={c.badgeGold} night={c.badgeNight} glow={c.badgeGoldLight} />
+        </Animated.View>
+
+        <View style={[styles.top, { top: insets.top + 22 }]}>
+          <Text style={[styles.eyebrow, { color: c.badgeGold }]}>{top}</Text>
+          {badge.league ? (
+            <Text style={[styles.league, { color: c.badgeCream }]}>{badge.league}</Text>
+          ) : null}
+        </View>
+
+        {[0, 1].map((ring) => (
+          <Animated.View
+            key={ring}
+            pointerEvents="none"
+            style={[
+              styles.ring,
+              centre,
+              {
+                borderColor: ring === 0 ? c.badgeGold : c.badgeCream,
+                borderWidth: ring === 0 ? 4 : 2,
+                opacity: v.impact.interpolate({ inputRange: [0, 0.01, 1], outputRange: [0, 1, 0] }),
+                transform: [
+                  { translateX: -100 },
+                  { translateY: -100 },
+                  {
+                    scale: v.impact.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.5, ring === 0 ? 2.4 : 2.1],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          />
+        ))}
+
+        <View pointerEvents="none" style={[styles.burst, centre]}>
+          {pieces.map((piece, i) => (
+            <Animated.View
+              key={i}
+              style={{
+                position: 'absolute',
+                width: piece.size,
+                height: piece.long ? piece.size * 2.4 : piece.size,
+                backgroundColor: piece.color,
+                opacity: v.burst.interpolate({
+                  inputRange: [0, 0.02, 0.55, 1],
+                  outputRange: [0, 1, 1, 0],
+                }),
+                transform: [
+                  {
+                    translateX: v.burst.interpolate({
+                      inputRange: [0, 0.55, 1],
+                      outputRange: [0, piece.dx, piece.dx],
+                    }),
+                  },
+                  {
+                    translateY: v.burst.interpolate({
+                      inputRange: [0, 0.55, 1],
+                      outputRange: [0, piece.dy, piece.dy + 140],
+                    }),
+                  },
+                  {
+                    rotate: v.burst.interpolate({
+                      inputRange: [0, 0.55, 1],
+                      outputRange: ['0deg', `${piece.r}deg`, `${piece.r * 2}deg`],
+                    }),
+                  },
+                ],
+              }}
+            />
+          ))}
+        </View>
+
+        <View style={[styles.coinBox, { left: screen / 2 - 120 }]}>
+          <Animated.View style={coinStyle}>
+            {badge.family === 'feat' && (
+              <View style={[styles.paper, { backgroundColor: c.badgeCream }]} />
+            )}
+            <BadgeArt svg={badge.svg} width={240} />
+          </Animated.View>
+        </View>
+
+        <View style={styles.textBox}>
+          <Animated.View
+            style={[
+              styles.ribbon,
+              { backgroundColor: c.badgeRibbon, transform: [{ scaleX: v.ribbon }] },
+            ]}
+          >
+            <View
+              style={[
+                styles.fold,
+                styles.foldLeft,
+                { borderTopColor: c.badgeRibbonFold, borderBottomColor: c.badgeRibbonFold },
+              ]}
+            />
+            <View
+              style={[
+                styles.fold,
+                styles.foldRight,
+                { borderTopColor: c.badgeRibbonFold, borderBottomColor: c.badgeRibbonFold },
+              ]}
+            />
+            <View
+              style={styles.letters}
+              accessible
+              accessibilityRole="header"
+              accessibilityLabel={badge.name}
+            >
+              {letters.map((letter, i) => (
+                <Animated.Text
+                  key={i}
+                  style={[
+                    styles.letter,
+                    {
+                      color: c.badgeCream,
+                      fontSize: nameSize,
+                      letterSpacing: letterSpacing(0.04, nameSize),
+                    },
+                    {
+                      opacity: v.letters[i],
+                      transform: [
+                        {
+                          translateY: v.letters[i].interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [nameSize * 0.6, 0],
+                          }),
+                        },
+                        {
+                          scale: v.letters[i].interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [1.4, 1],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                >
+                  {letter === ' ' ? '\u00a0' : letter}
+                </Animated.Text>
+              ))}
+            </View>
+          </Animated.View>
+
+          <Animated.View style={[styles.details, fadeUp(v.text, 12)]}>
+            {badge.levelLabel ? (
+              <Text style={[styles.level, { color: c.badgeGold }]}>
+                {badge.family === 'tier'
+                  ? `Niveau ${badge.levelLabel.toLowerCase()}`
+                  : badge.levelLabel}
+              </Text>
+            ) : null}
+            <Text style={[styles.description, { color: c.badgeCream }]}>{badge.description}</Text>
+            {badge.next ? (
+              <View style={styles.gauge}>
+                <Text style={[styles.gaugeLabel, { color: c.badgeCream }]}>{badge.next.label}</Text>
+                <View style={[styles.track, { backgroundColor: c.badgeMuted }]}>
+                  <Animated.View
+                    style={[
+                      styles.bar,
+                      {
+                        backgroundColor: c.badgeGold,
+                        width: `${Math.round((progress ?? 0) * 100)}%`,
+                        transform: [{ scaleX: v.bar }],
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ) : null}
+          </Animated.View>
+        </View>
+
+        <Animated.View
+          style={[styles.actions, { bottom: insets.bottom + 30 }, fadeUp(v.button, 80)]}
+        >
+          <Pressable
+            onPress={onContinue}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.continue,
+              { backgroundColor: pressed ? c.badgeRibbonFold : c.badgeRibbon },
+            ]}
+          >
+            <Text style={[styles.continueLabel, { color: c.badgeCream }]}>Continuer</Text>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: c.badgeFlash,
+              opacity: v.impact.interpolate({
+                inputRange: [0, 0.05, 0.5, 1],
+                outputRange: [0, 0.85, 0, 0],
+              }),
+            },
+          ]}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Un nombre dans [0, 1[ qui ne dépend que de la pièce et de l'axe : les
+ * confettis partent dans tous les sens, mais toujours les mêmes, et le rendu
+ * reste pur.
+ */
+function scatter(piece: number, axis: number): number {
+  const x = Math.sin(piece * 127.1 + axis * 311.7) * 43758.5453;
+
+  return x - Math.floor(x);
+}
+
+/** Comment le dessin arrive : une pièce qui tombe, un tampon qui s'abat, une bannière qui descend. */
+function coinMotion(family: Unlock['family'], value: Animated.Value) {
+  if (family === 'feat') {
+    return {
+      opacity: value.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+      transform: [
+        { scale: value.interpolate({ inputRange: [0, 0.6, 1], outputRange: [2.6, 0.94, 1] }) },
+        {
+          rotate: value.interpolate({
+            inputRange: [0, 0.6, 1],
+            outputRange: ['-14deg', '-4deg', '0deg'],
+          }),
+        },
+      ],
+    };
+  }
+
+  if (family === 'title') {
+    return {
+      opacity: value.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
+      transform: [
+        { translateY: value.interpolate({ inputRange: [0, 0.7, 1], outputRange: [-420, 10, 0] }) },
+      ],
+    };
+  }
+
+  return {
+    opacity: value.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 1, 1] }),
+    transform: [
+      { perspective: 900 },
+      {
+        translateY: value.interpolate({
+          inputRange: [0, 0.72, 0.84, 1],
+          outputRange: [-560, 14, -8, 0],
+        }),
+      },
+      {
+        rotateY: value.interpolate({
+          inputRange: [0, 0.72, 1],
+          outputRange: ['1440deg', '0deg', '0deg'],
+        }),
+      },
+      {
+        scaleX: value.interpolate({
+          inputRange: [0, 0.72, 0.84, 1],
+          outputRange: [0.55, 1.06, 0.98, 1],
+        }),
+      },
+      {
+        scaleY: value.interpolate({
+          inputRange: [0, 0.72, 0.84, 1],
+          outputRange: [0.55, 0.94, 1.02, 1],
+        }),
+      },
+    ],
+  };
+}
+
+/** Les rayons dorés et leur lueur, fondus dans la nuit vers le bord. */
+function Rays({ gold, night, glow }: { gold: string; night: string; glow: string }) {
+  const rays = Array.from({ length: 24 }, (_, i) => {
+    const a = (i * 15 * Math.PI) / 180;
+    const b = ((i * 15 + 5) * Math.PI) / 180;
+    return `380,380 ${380 + 380 * Math.cos(a)},${380 + 380 * Math.sin(a)} ${380 + 380 * Math.cos(b)},${380 + 380 * Math.sin(b)}`;
+  });
+
+  return (
+    <Svg width={760} height={760}>
+      <Defs>
+        <RadialGradient id="fade" cx="50%" cy="50%" r="50%">
+          <Stop offset="0.35" stopColor={night} stopOpacity={0} />
+          <Stop offset="1" stopColor={night} stopOpacity={1} />
+        </RadialGradient>
+        <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={glow} stopOpacity={0.5} />
+          <Stop offset="1" stopColor={glow} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      {rays.map((points, i) => (
+        <Polygon key={i} points={points} fill={gold} fillOpacity={0.2} />
+      ))}
+      <Circle cx={380} cy={380} r={380} fill="url(#fade)" />
+      <Circle cx={380} cy={380} r={150} fill="url(#glow)" />
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  rays: { position: 'absolute', width: 760, height: 760 },
+  top: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  eyebrow: {
+    fontFamily: fontFamily('mono', '600'),
+    fontSize: 13,
+    letterSpacing: letterSpacing(0.3, 13),
+    textTransform: 'uppercase',
+  },
+  league: {
+    marginTop: 6,
+    fontFamily: fontFamily('mono', '600'),
+    fontSize: 10,
+    letterSpacing: letterSpacing(0.12, 10),
+    textTransform: 'uppercase',
+    opacity: 0.7,
+  },
+  ring: { position: 'absolute', width: 200, height: 200, borderRadius: 100 },
+  burst: { position: 'absolute', width: 0, height: 0 },
+  coinBox: { position: 'absolute', top: '36%', width: 240, marginTop: -170 },
+  paper: {
+    position: 'absolute',
+    left: '3%',
+    right: '3%',
+    top: '12.4%',
+    aspectRatio: 1,
+    borderRadius: 999,
+  },
+  textBox: { position: 'absolute', left: 24, right: 24, top: '58%', alignItems: 'center' },
+  ribbon: { paddingHorizontal: 34, paddingVertical: 8, maxWidth: '100%' },
+  fold: {
+    position: 'absolute',
+    top: 10,
+    width: 0,
+    height: 0,
+    borderTopWidth: 22,
+    borderBottomWidth: 22,
+  },
+  foldLeft: { left: -18, borderLeftWidth: 18, borderLeftColor: 'transparent' },
+  foldRight: { right: -18, borderRightWidth: 18, borderRightColor: 'transparent' },
+  letters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  letter: { fontFamily: fontFamily('display', '800'), lineHeight: undefined },
+  details: { alignItems: 'center', marginTop: 22, width: '100%' },
+  level: {
+    fontFamily: fontFamily('mono', '600'),
+    fontSize: 11,
+    letterSpacing: letterSpacing(0.12, 11),
+    textTransform: 'uppercase',
+    textAlign: 'center',
+  },
+  description: {
+    marginTop: 8,
+    fontFamily: fontFamily('body', '400'),
+    fontSize: 17,
+    textAlign: 'center',
+  },
+  gauge: { marginTop: 26, width: 280, maxWidth: '100%' },
+  gaugeLabel: {
+    alignSelf: 'flex-end',
+    fontFamily: fontFamily('mono', '600'),
+    fontSize: 9,
+    letterSpacing: letterSpacing(0.12, 9),
+    textTransform: 'uppercase',
+    opacity: 0.6,
+  },
+  track: { marginTop: 6, height: 8 },
+  bar: { height: 8, transformOrigin: 'left' },
+  actions: { position: 'absolute', left: 24, right: 24 },
+  continue: { height: 54, alignItems: 'center', justifyContent: 'center' },
+  continueLabel: {
+    fontFamily: fontFamily('display', '800'),
+    fontSize: 20,
+    textTransform: 'uppercase',
+  },
+});

@@ -22,6 +22,9 @@ export {
 } from './activity';
 export { Hero, HeroBadge, HeroFigures, HeroStatusShade, type HeroProps } from './Hero';
 export { BODY_FILLS, BodyMap, type BodyLevel, type BodyMapProps } from './BodyMap';
+export { BADGE_RATIO, BadgeArt, type BadgeArtProps } from './BadgeArt';
+export { prepareBadgeSvg } from './badgeSvg';
+export { BadgeUnlock, type BadgeUnlockProps } from './BadgeUnlock';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
 export { Chip, type ChipProps, type ChipRank, type ChipTone } from './Chip';
