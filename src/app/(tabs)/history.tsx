@@ -109,7 +109,7 @@ function BadgesLink() {
   const styles = useStyles(sheets);
   const shelf = useBadgeShelf();
 
-  if (shelf === null || !shelf.enabled) {
+  if (!shelf?.enabled) {
     return null;
   }
 

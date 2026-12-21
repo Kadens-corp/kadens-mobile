@@ -88,14 +88,18 @@ export function markUnlocksShown(ids: number[]): void {
   });
 }
 
-/** La vitrine de la dernière synchro, `null` tant qu'aucune n'est arrivée. */
-export function useBadgeShelf(): BadgeShelf | null {
-  const { data } = useLiveQuery(
+/**
+ * La vitrine de la dernière synchro : `undefined` le temps de la première
+ * lecture, `null` tant qu'aucune synchro ne l'a apportée. Les confondre faisait
+ * passer l'écran par « Pas encore de badges ici » à chaque ouverture.
+ */
+export function useBadgeShelf(): BadgeShelf | null | undefined {
+  const { data, updatedAt } = useLiveQuery(
     db
       .select({ payload: badgeShelf.payload })
       .from(badgeShelf)
       .where(eq(badgeShelf.id, BADGE_SHELF_ID)),
   );
 
-  return data[0]?.payload ?? null;
+  return updatedAt === undefined ? undefined : (data[0]?.payload ?? null);
 }

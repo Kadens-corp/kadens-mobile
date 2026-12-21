@@ -27,6 +27,57 @@ describe('prepareBadgeSvg', () => {
     expect(out).toContain('font-family="barlow-condensed-800"');
   });
 
+  it('turns a nested svg into a placed and scaled group, keeping what follows', () => {
+    const out = prepareBadgeSvg(
+      '<svg viewBox="0 0 200 250"><svg x="88" y="129" width="24" height="24" viewBox="0 0 24 24" overflow="visible">' +
+        '<circle cx="12" cy="5" r="3"/></svg><text x="100" y="184">50</text></svg>',
+    );
+
+    expect(out).toBe(
+      '<svg viewBox="0 0 200 250"><g transform="translate(88 129) scale(1 1)"><circle cx="12" cy="5" r="3"/></g>' +
+        '<text x="100" y="184">50</text></svg>',
+    );
+  });
+
+  it('scales a nested svg whose box differs from its size', () => {
+    const out = prepareBadgeSvg(
+      '<svg><svg x="10" y="20" width="48" height="24" viewBox="2 4 24 12"><path d="M0 0"/></svg></svg>',
+    );
+
+    expect(out).toContain(
+      '<g transform="translate(10 20) scale(2 2) translate(-2 -4)"><path d="M0 0"/></g>',
+    );
+  });
+
+  it('inks a filtered stamp pictogram and drops the texture filter', () => {
+    const svg =
+      '<svg><defs>' +
+      '<filter id="e"><feFlood flood-color="#000000"/><feComponentTransfer><feFuncA type="linear" slope="5" intercept="-2.2"/></feComponentTransfer><feFlood flood-color="#B3261E"/></filter>' +
+      '<filter id="t"><feTurbulence baseFrequency=".7"/></filter>' +
+      '</defs><g filter="url(#t)"><circle stroke="#B3261E"/>' +
+      '<g filter="url(#e)"><g><path stroke="#F3EBDD" fill="#141414"/></g><path stroke="#888888"/></g>' +
+      '<text>after</text></g></svg>';
+
+    const out = prepareBadgeSvg(svg);
+
+    expect(out).not.toContain('filter');
+    expect(out).toContain('<circle stroke="#B3261E"/>');
+    // Le clair devient l'encre, le sombre disparaît, le gris moyen garde une encre partielle.
+    expect(out).toContain('<g fill="none"><g><path stroke="#B3261E" fill="none"/></g>');
+    expect(out).toContain('<path stroke="#B3261E" stroke-opacity="0.47"/>');
+    expect(out).toContain('<text>after</text>');
+  });
+
+  it('centres a text path from its text element', () => {
+    const out = prepareBadgeSvg(
+      '<svg><text fill="#000"><textPath href="#a" startOffset="50%" text-anchor="middle">x</textPath></text></svg>',
+    );
+
+    expect(out).toContain(
+      '<text fill="#000" text-anchor="middle"><textPath href="#a" startOffset="50%">x</textPath>',
+    );
+  });
+
   it('leaves a text without transform as written', () => {
     const out = prepareBadgeSvg(
       '<svg><text style="font-family: var(--font-display); font-weight: 800; font-size: 40px;">25 t</text></svg>',

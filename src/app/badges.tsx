@@ -26,6 +26,10 @@ export default function BadgesScreen() {
   const cell = Math.floor((width - space[8] * 2 - space[4] * 2) / 3);
 
   const content = () => {
+    if (shelf === undefined) {
+      return null;
+    }
+
     if (shelf === null) {
       return (
         <EmptyState
