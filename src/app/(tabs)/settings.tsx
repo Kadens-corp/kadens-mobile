@@ -23,6 +23,7 @@ import {
 import {
   dayOffset,
   REST_STEP,
+  setNotifications,
   shortDate,
   startRest,
   useExerciseLanguage,
@@ -77,10 +78,10 @@ import {
  *
  * ## Ce qu'il montre, dans cet ordre
  *
- * Synchronisation, repos, affichage, puis compte et application. D'abord ce
- * qu'on vient **régler**, ensuite ce qu'on vient **lire**. La synchronisation
- * reste en tête parce que c'est la seule chose qui puisse mal aller sans
- * qu'aucun autre écran le dise. La déconnexion ferme la page : c'est le geste
+ * Synchronisation, repos, son et notifications, affichage, puis compte et
+ * application. D'abord ce qu'on vient **régler**, ensuite ce qu'on vient
+ * **lire**. La synchronisation reste en tête parce que c'est la seule chose qui
+ * puisse mal aller sans qu'aucun autre écran le dise. La déconnexion ferme la page : c'est le geste
  * qu'on fait le moins, et celui qu'on ne veut pas faire par erreur.
  *
  * ## Il se lit hors réseau, comme tout le reste
@@ -113,6 +114,7 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.page}>
         <SyncGroup />
         <RestGroup />
+        <AlertsGroup />
         <DisplayGroup />
         <AccountGroup />
         <AppGroup />
@@ -436,9 +438,59 @@ function RestGroup() {
       <ActionRow
         label="Tester un repos de 15 s"
         icon="play"
-        accessibilityHint="Passe l’app en arrière-plan pour voir la notification arriver"
+        accessibilityHint={
+          preferences.notifications
+            ? 'Passe l’app en arrière-plan pour voir la notification arriver'
+            : 'Les notifications sont coupées, seule la barre de repos s’affichera'
+        }
         onPress={() => startRest(REST_STEP, 'Test')}
       />
+    </Group>
+  );
+}
+
+/* --- Son et notifications -------------------------------------------------- */
+
+/**
+ * Ce que l'app fait entendre, et ce qu'elle affiche quand on n'y est plus.
+ *
+ * Un seul interrupteur pour l'alerte de fin de repos et le décompte du volet :
+ * couper l'un sans l'autre laisserait un minuteur muet, ou une alerte sortie de
+ * nulle part. Il passe par `setNotifications` et non `patchPreferences`, parce
+ * qu'un repos peut courir pendant qu'on le bascule.
+ *
+ * La vibration reste dans « Repos » : elle appartient à la fin du repos, et part
+ * aussi quand l'app est à l'écran, sans aucune notification.
+ */
+function AlertsGroup() {
+  const styles = useStyles(sheets);
+  const preferences = usePreferences();
+
+  return (
+    <Group
+      title="Son et notifications"
+      notes={[
+        {
+          key: 'notifications',
+          text: 'Hors de l’app : le décompte du repos et l’alerte de fin.',
+        },
+      ]}
+    >
+      <View style={styles.inset}>
+        <Switch
+          label="Notifications"
+          value={preferences.notifications}
+          accessibilityHint="Le décompte du repos et l’alerte de fin, hors de l’app"
+          onValueChange={setNotifications}
+        />
+      </View>
+      <View style={styles.inset}>
+        <Switch
+          label="Son des badges"
+          value={preferences.badgeSound}
+          onValueChange={(badgeSound) => patchPreferences({ badgeSound })}
+        />
+      </View>
     </Group>
   );
 }
@@ -546,13 +598,6 @@ function DisplayGroup() {
           ))}
         </View>
       </Line>
-      <View style={styles.inset}>
-        <Switch
-          label="Son des badges"
-          value={preferences.badgeSound}
-          onValueChange={(badgeSound) => patchPreferences({ badgeSound })}
-        />
-      </View>
     </Group>
   );
 }

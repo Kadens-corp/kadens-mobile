@@ -29,6 +29,10 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
   (`expo-haptics`, `expo-audio`), donc une nouvelle installation de l'app.
 - **Un son de métal à l'impact**, par-dessus la musique sans la couper. Il se
   coupe dans les réglages, « Son des badges ».
+- **Un groupe « Son et notifications »** dans les réglages, avec le son des
+  badges et un nouvel interrupteur, « Notifications ». Coupé, il éteint le
+  décompte du repos hors de l'app et l'alerte de fin, y compris pour le repos en
+  cours. La barre de repos et la vibration, app ouverte, ne changent pas.
 - **Quatre mises en scène de plus** : la médaille du niveau d'avant se retourne
   dans le nouveau métal, le cachet d'un secret se fend, la couture d'un écusson
   en fait le tour, et la valeur qu'un titre vient de battre se raye.

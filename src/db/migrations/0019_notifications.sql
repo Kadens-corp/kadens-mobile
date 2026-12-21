@@ -1,0 +1,1 @@
+ALTER TABLE `preference` ADD `notifications` integer DEFAULT true NOT NULL;

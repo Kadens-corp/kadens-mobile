@@ -579,6 +579,16 @@ export const preference = sqliteTable(
     /** Le son de l'écran de déblocage d'un badge (#145). */
     badgeSound: integer('badge_sound', { mode: 'boolean' }).notNull().default(true),
     /**
+     * Les notifications de l'app : l'alerte « Repos terminé » et le décompte
+     * posé dans le volet quand on quitte l'écran. Rien d'autre n'en poste.
+     *
+     * Distinct de la permission Android, qui reste maîtresse : ce réglage évite
+     * d'avoir à la retirer, donc de la redemander le jour où on change d'avis.
+     * Il s'écrit par `setNotifications` (`session/rest.ts`), pas directement :
+     * un repos peut courir au moment où on le bascule.
+     */
+    notifications: integer('notifications', { mode: 'boolean' }).notNull().default(true),
+    /**
      * Le repos part-il tout seul quand une série est cochée ?
      *
      * Vrai par défaut : c'est le cas nominal en muscu, et c'est ce que KL-31 a

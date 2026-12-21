@@ -16,10 +16,19 @@
 import * as Notifications from 'expo-notifications';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { getPreferences } from '@/db';
 import { resetDatabase } from '@/test/database';
 
 import { hideRestCountdown, showRestCountdown } from '../countdown';
-import { adjustRest, initRestNotifications, setRestUpNext, startRest, stopRest } from '../rest';
+import {
+  adjustRest,
+  getRest,
+  initRestNotifications,
+  setNotifications,
+  setRestUpNext,
+  startRest,
+  stopRest,
+} from '../rest';
 
 jest.mock('../countdown', () => ({
   showRestCountdown: jest.fn(() => true),
@@ -37,6 +46,8 @@ function moveTo(next: AppStateStatus): void {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  // Les notifications et leur canal dépendent des réglages, lus en base.
+  resetDatabase();
   listeners = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
     listeners.push(listener as (next: AppStateStatus) => void);
@@ -120,8 +131,6 @@ describe('l’alerte de fin de repos', () => {
   const bridge = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
 
   beforeEach(() => {
-    // Le canal dépend de la préférence de vibration, lue en base.
-    resetDatabase();
     scheduled = new Map();
     schedule = jest
       .spyOn(Notifications, 'scheduleNotificationAsync')
@@ -207,5 +216,55 @@ describe('l’alerte de fin de repos', () => {
 
     expect(schedule).toHaveBeenCalledTimes(1);
     expect(scheduled.size).toBe(0);
+  });
+
+  describe('notifications coupées dans les réglages', () => {
+    it('ne programme rien, ne demande pas la permission, et garde le repos', async () => {
+      const permission = jest.spyOn(Notifications, 'getPermissionsAsync');
+      setNotifications(false);
+
+      startRest(60);
+      await jest.advanceTimersByTimeAsync(2_000);
+      adjustRest(15);
+      setRestUpNext('Squat');
+      await jest.advanceTimersByTimeAsync(2_000);
+
+      expect(schedule).not.toHaveBeenCalled();
+      expect(permission).not.toHaveBeenCalled();
+      expect(getRest()?.remaining).toBeGreaterThan(60);
+    });
+
+    it('ne pose pas le décompte au volet quand on quitte l’app', () => {
+      setNotifications(false);
+      startRest(60);
+
+      moveTo('background');
+
+      expect(show).not.toHaveBeenCalled();
+    });
+
+    it('annule l’alerte du repos qui court déjà', async () => {
+      startRest(60);
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(scheduled.size).toBe(1);
+
+      setNotifications(false);
+      await jest.advanceTimersByTimeAsync(1_000);
+
+      expect(scheduled.size).toBe(0);
+    });
+
+    it('la reprogramme sur ce qui reste quand on les rétablit', async () => {
+      setNotifications(false);
+      startRest(60);
+      await jest.advanceTimersByTimeAsync(20_000);
+
+      setNotifications(true);
+      await jest.advanceTimersByTimeAsync(1_000);
+
+      expect(getPreferences().notifications).toBe(true);
+      expect(scheduled.get('rest-over')).toBeGreaterThan(35);
+      expect(scheduled.get('rest-over')).toBeLessThanOrEqual(40);
+    });
   });
 });

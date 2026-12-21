@@ -273,6 +273,7 @@ export {
   getRest,
   initRestNotifications,
   REST_STEP,
+  setNotifications,
   setRestUpNext,
   startRest,
   startRestAfterSet,

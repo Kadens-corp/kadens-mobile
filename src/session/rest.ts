@@ -63,13 +63,21 @@
  * repos. Et comme la boucle JS peut manquer ces moments (app tuée), toutes
  * portent le **même identifiant** : Android remplace alors l'ancienne au lieu
  * d'en empiler une par série.
+ *
+ * ## Les notifications se coupent, le repos non
+ *
+ * Le réglage `notifications` éteint les deux à la fois, l'alerte et le décompte
+ * du volet : ce sont les deux moitiés du même avertissement hors de l'app. La
+ * barre de repos et la vibration au premier plan ne passent pas par une
+ * notification, elles restent. Coupé, le réglage évite aussi de demander la
+ * permission Android : on ne demande pas le droit de faire ce qu'on ne fera pas.
  */
 
 import * as Notifications from 'expo-notifications';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform, Vibration, type NativeEventSubscription } from 'react-native';
 
-import { getPreferences } from '@/db';
+import { getPreferences, patchPreferences } from '@/db';
 
 import { hideRestCountdown, showRestCountdown } from './countdown';
 import type { SessionExercise } from './program';
@@ -346,7 +354,7 @@ function stopTicking(): void {
  * décompter — l'avertissement a sonné, ou va sonner.
  */
 function showCountdown(): void {
-  if (state === null || remainingOf(state.endsAt) <= 0) {
+  if (state === null || remainingOf(state.endsAt) <= 0 || !getPreferences().notifications) {
     return;
   }
 
@@ -471,6 +479,26 @@ export function setRestUpNext(label: string | null): void {
 }
 
 /**
+ * Coupe ou rétablit les notifications, repos en cours compris.
+ *
+ * Écrire la préférence ne suffit pas : l'alerte du repos qui court est déjà chez
+ * Android, qui la sonnerait quand même. On l'annule donc en coupant, et on la
+ * reprogramme en rétablissant.
+ */
+export function setNotifications(enabled: boolean): void {
+  patchPreferences({ notifications: enabled });
+
+  if (!enabled) {
+    disarmRestNotification();
+    void cancelRestNotification();
+    void dismissRestNotification();
+    hideRestCountdown();
+  } else if (state !== null && remainingOf(state.endsAt) > 0) {
+    armRestNotification();
+  }
+}
+
+/**
  * Prépare les notifications de repos. À appeler **une fois**, au démarrage.
  *
  * Quatre choses, dans cet ordre : le gestionnaire global qui tait la bannière
@@ -578,7 +606,11 @@ function armRestNotification(): void {
   armed = setTimeout(() => {
     armed = null;
 
-    void scheduleRestNotification();
+    // Lu ici et pas à l'appel, pour la même raison que le reste : une rafale de
+    // « + 15 s » ne vaut qu'une lecture.
+    if (getPreferences().notifications) {
+      void scheduleRestNotification();
+    }
   }, NOTIFICATION_DEBOUNCE_MS);
 }
 
