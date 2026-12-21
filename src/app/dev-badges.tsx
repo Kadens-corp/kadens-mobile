@@ -6,7 +6,7 @@ import getDevServer from 'react-native/Libraries/Core/Devtools/getDevServer';
 
 import { BadgeArt, BadgeUnlock, Button, EmptyState, FilterChip, Header } from '@/components';
 import type { BadgeUnlock as Unlock } from '@/db';
-import { useBadgeImpact } from '@/session';
+import { badgeCue, useBadgeFeedback } from '@/session';
 import { space, text, themed, useStyles } from '@/theme';
 
 const FILTERS = [
@@ -31,12 +31,13 @@ export default function DevBadgesScreen() {
   const styles = useStyles(sheets);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const onImpact = useBadgeImpact();
   const [badges, setBadges] = useState<Unlock[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('all');
   const [animated, setAnimated] = useState(true);
   const [index, setIndex] = useState<number | null>(null);
+  // Le badge touché ouvre la série : c'est lui qui joue la signature.
+  const [start, setStart] = useState(0);
   const cell = Math.floor((width - space[8] * 2 - space[4] * 2) / 3);
 
   useEffect(() => {
@@ -72,6 +73,10 @@ export default function DevBadgesScreen() {
 
   const current = index === null ? undefined : shown[index];
   const stop = () => setIndex(null);
+  const playFrom = (at: number) => {
+    setStart(at);
+    setIndex(at);
+  };
 
   return (
     <View style={styles.screen}>
@@ -105,7 +110,7 @@ export default function DevBadgesScreen() {
               label={`Tout jouer (${shown.length})`}
               block
               disabled={shown.length === 0}
-              onPress={() => setIndex(0)}
+              onPress={() => playFrom(0)}
             />
           </View>
         }
@@ -119,7 +124,7 @@ export default function DevBadgesScreen() {
         }
         renderItem={({ item, index: at }) => (
           <Pressable
-            onPress={() => setIndex(at)}
+            onPress={() => playFrom(at)}
             accessibilityRole="button"
             accessibilityLabel={`${item.name}, ${item.levelLabel ?? item.description}`}
             style={({ pressed }) => [styles.cell, { width: cell }, pressed && styles.pressed]}
@@ -143,11 +148,12 @@ export default function DevBadgesScreen() {
           animationType="fade"
           onRequestClose={stop}
         >
-          <BadgeUnlock
+          <Scene
             key={`${current.key}-${current.level}`}
             badge={current}
             reduced={!animated}
-            onImpact={onImpact}
+            first={index === start}
+            remaining={shown.length - 1 - index}
             onContinue={() => setIndex(index + 1 < shown.length ? index + 1 : null)}
           />
           <Pressable
@@ -164,6 +170,24 @@ export default function DevBadgesScreen() {
       )}
     </View>
   );
+}
+
+/** Un badge et son lecteur, remontés ensemble, comme dans la vraie célébration. */
+function Scene({
+  first,
+  remaining,
+  ...scene
+}: {
+  badge: Unlock;
+  reduced: boolean;
+  first: boolean;
+  remaining: number;
+  onContinue: () => void;
+}) {
+  const [cue] = useState(() => badgeCue({ first, remaining }));
+  const feedback = useBadgeFeedback(cue);
+
+  return <BadgeUnlock {...scene} {...feedback} />;
 }
 
 const sheets = themed((c) => ({

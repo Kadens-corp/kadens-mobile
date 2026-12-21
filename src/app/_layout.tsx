@@ -10,9 +10,10 @@ import { restoreSession, setApiBaseUrl, useSession } from '@/api';
 import { BadgeUnlock, Fault } from '@/components';
 import { getSyncState, useDatabaseMigrations } from '@/db';
 import {
+  badgeCue,
   initRestNotifications,
   markUnlocksShown,
-  useBadgeImpact,
+  useBadgeFeedback,
   usePendingUnlocks,
   type PendingUnlock,
 } from '@/session';
@@ -393,13 +394,21 @@ function BadgeCelebrations() {
     return null;
   }
 
-  return <Celebration unlock={current} />;
+  return <Celebration unlock={current} remaining={pending.length - 1} />;
 }
 
-/** À part : le lecteur du son ne vit que tant qu'un badge se joue. */
-function Celebration({ unlock }: { unlock: PendingUnlock }) {
-  const reduced = useReducedMotion();
-  const onImpact = useBadgeImpact();
+interface CelebrationProps {
+  unlock: PendingUnlock;
+  /** Combien de badges attendent derrière celui-ci. */
+  remaining: number;
+}
+
+/**
+ * Une série de badges, montée du premier au dernier : la fenêtre reste ouverte
+ * entre deux, et celui qui l'a ouverte est celui qui ouvre la phrase sonore.
+ */
+function Celebration({ unlock, remaining }: CelebrationProps) {
+  const [first] = useState(unlock.id);
   const done = () => markUnlocksShown([unlock.id]);
 
   return (
@@ -410,13 +419,33 @@ function Celebration({ unlock }: { unlock: PendingUnlock }) {
       animationType="fade"
       onRequestClose={done}
     >
-      <BadgeUnlock
+      <CelebrationScene
         key={unlock.id}
-        badge={unlock.badge}
-        reduced={reduced}
+        unlock={unlock}
+        first={unlock.id === first}
+        remaining={remaining}
         onContinue={done}
-        onImpact={onImpact}
       />
     </Modal>
+  );
+}
+
+/**
+ * Un badge de la série, remonté à chaque fois avec son lecteur. Sa place se lit
+ * **une seule fois**, à l'ouverture : une synchro peut ajouter un badge pendant
+ * que celui-ci se joue, et le son en cours ne doit pas changer pour autant.
+ */
+function CelebrationScene({
+  unlock,
+  first,
+  remaining,
+  onContinue,
+}: CelebrationProps & { first: boolean; onContinue: () => void }) {
+  const reduced = useReducedMotion();
+  const [cue] = useState(() => badgeCue({ first, remaining }));
+  const feedback = useBadgeFeedback(cue);
+
+  return (
+    <BadgeUnlock badge={unlock.badge} reduced={reduced} onContinue={onContinue} {...feedback} />
   );
 }

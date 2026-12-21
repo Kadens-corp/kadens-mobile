@@ -3,7 +3,7 @@
  * geste qu'il offre. Le mouvement ne se teste pas ici, il se regarde.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -77,6 +77,37 @@ describe('BadgeUnlock', () => {
     const { width: screenWidth } = Dimensions.get('window');
     expect(StyleSheet.flatten(row.props.style).flexWrap).toBe('nowrap');
     expect((width * fontSize) / NAME_SIZE).toBeLessThanOrEqual(screenWidth - 116);
+  });
+
+  it('lance le son 0,8 s avant l’impact, là où le fichier l’attend', async () => {
+    jest.useFakeTimers();
+
+    try {
+      const onSound = jest.fn();
+      const onImpact = jest.fn();
+      const scene = await render(
+        <SafeAreaProvider initialMetrics={metrics}>
+          <BadgeUnlock
+            badge={badge()}
+            onContinue={jest.fn()}
+            onSound={onSound}
+            onImpact={onImpact}
+          />
+        </SafeAreaProvider>,
+      );
+
+      await act(async () => jest.advanceTimersByTime(400));
+      expect(onSound).toHaveBeenCalledTimes(1);
+      expect(onImpact).not.toHaveBeenCalled();
+
+      await act(async () => jest.advanceTimersByTime(800));
+      expect(onSound).toHaveBeenCalledTimes(1);
+      expect(onImpact).toHaveBeenCalledTimes(1);
+
+      await scene.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('passe à la suite sur « Continuer »', async () => {

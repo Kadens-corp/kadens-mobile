@@ -27,8 +27,12 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
   niveaux datés. Elle se lit hors ligne, telle qu'à la dernière synchronisation.
   Nécessite un serveur avec les badges ; nouvelles dépendances natives
   (`expo-haptics`, `expo-audio`), donc une nouvelle installation de l'app.
-- **Un son de métal à l'impact**, par-dessus la musique sans la couper. Il se
-  coupe dans les réglages, « Son des badges ».
+- **Le son des badges**, « La cadence », calé sur l'animation : trois disques
+  qu'on charge pendant la chute, la barre qu'on repose à l'impact, puis trois
+  notes, la, ré, mi (A, D, E, les lettres au milieu de Kadens). Plusieurs badges
+  d'un coup forment une seule phrase au lieu de répéter le même son : le premier
+  l'ouvre, les suivants montent d'un pas court et plus doux, le dernier la
+  referme. Il passe par-dessus la musique sans la couper.
 - **Un groupe « Son et notifications »** dans les réglages, avec le son des
   badges et un nouvel interrupteur, « Notifications ». Coupé, il éteint le
   décompte du repos hors de l'app et l'alerte de fin, y compris pour le repos en

@@ -333,6 +333,7 @@ export type { DayCount, DayWorkout, LoggedSetCount } from './queries';
 
 export { beginWorkout, createFreeWorkout, defaultFreeTitle } from './start';
 
-export { useBadgeImpact } from './badgeImpact';
+export { badgeCue, useBadgeFeedback } from './badgeFeedback';
+export type { BadgeCue, BadgeFeedback } from './badgeFeedback';
 export { highestPerBadge, markUnlocksShown, useBadgeShelf, usePendingUnlocks } from './badges';
 export type { PendingUnlock } from './badges';

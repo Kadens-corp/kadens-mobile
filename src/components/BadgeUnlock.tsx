@@ -25,6 +25,8 @@ export interface BadgeUnlockProps {
   badge: Unlock;
   /** « Continuer » : la scène suivante, ou la fin. */
   onContinue: () => void;
+  /** Le départ du son, pendant la chute : son propre impact tombe à `T.impact`. */
+  onSound?: () => void;
   /** L'impact de la médaille, pour le retour haptique (vers 1,2 s). */
   onImpact?: () => void;
   /** « Réduire les animations » : tout s'affiche dans son état final. */
@@ -33,6 +35,9 @@ export interface BadgeUnlockProps {
 
 /** Les temps de la scène, en millisecondes : ceux de la maquette et du web. */
 const T = {
+  // 0,8 s avant l'impact, qui est à 0,8 s dans le fichier (`tools/badge-sound.mjs`).
+  // Le ruban suit l'impact d'un temps à 120 : le son compte sur cet écart.
+  sound: 400,
   impact: 1200,
   seam: 1350,
   ribbon: 1700,
@@ -67,7 +72,13 @@ const RIBBON_PADDING = 34;
  * mise à l'échelle, garde sa largeur. La scène est remontée à chaque badge
  * (`key`), si bien qu'elle se rejoue sans rien remettre à zéro.
  */
-export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: BadgeUnlockProps) {
+export function BadgeUnlock({
+  badge,
+  onContinue,
+  onSound,
+  onImpact,
+  reduced = false,
+}: BadgeUnlockProps) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width: screen } = useWindowDimensions();
@@ -221,12 +232,14 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
       ),
     ]);
 
+    const sound = setTimeout(() => onSound?.(), T.sound);
     const impact = setTimeout(() => onImpact?.(), T.impact);
 
     spin.start();
     scene.start();
 
     return () => {
+      clearTimeout(sound);
       clearTimeout(impact);
       spin.stop();
       scene.stop();
