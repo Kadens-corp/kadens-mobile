@@ -49,7 +49,7 @@ describe('prepareBadgeSvg', () => {
     );
   });
 
-  it('inks a filtered stamp pictogram and drops the texture filter', () => {
+  it('cuts a filtered stamp pictogram out of its ink and drops the texture filter', () => {
     const svg =
       '<svg><defs>' +
       '<filter id="e"><feFlood flood-color="#000000"/><feComponentTransfer><feFuncA type="linear" slope="5" intercept="-2.2"/></feComponentTransfer><feFlood flood-color="#B3261E"/></filter>' +
@@ -62,9 +62,12 @@ describe('prepareBadgeSvg', () => {
 
     expect(out).not.toContain('filter');
     expect(out).toContain('<circle stroke="#B3261E"/>');
-    // Le clair devient l'encre, le sombre disparaît, le gris moyen garde une encre partielle.
-    expect(out).toContain('<g fill="none"><g><path stroke="#B3261E" fill="none"/></g>');
-    expect(out).toContain('<path stroke="#B3261E" stroke-opacity="0.47"/>');
+    // Le clair prend l'encre, le sombre s'y découpe, le gris moyen garde une encre partielle.
+    expect(out).toContain(
+      '<g><mask id="e-ink" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="250">' +
+        '<g><path stroke="#ffffff" fill="#000000"/></g><path stroke="#777777"/></mask>' +
+        '<rect x="0" y="0" width="200" height="250" fill="#B3261E" mask="url(#e-ink)"/></g>',
+    );
     expect(out).toContain('<text>after</text>');
   });
 

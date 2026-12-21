@@ -147,6 +147,8 @@ interface Ink {
   color: string;
   slope: number;
   intercept: number;
+  /** La région du filtre, en unités du dessin : celle du masque et de l'aplat. */
+  region: string;
 }
 
 /** Luminance d'une couleur `#rgb` ou `#rrggbb`, dans l'espace sRGB du filtre. */
@@ -162,32 +164,28 @@ function luminance(color: string): number | null {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Ce que le filtre d'encre fait d'une couleur : l'encre, plus ou moins couvrante, ou rien. */
-function inked(attribute: 'fill' | 'stroke', color: string, ink: Ink): string {
-  if (color === 'none') {
-    return `${attribute}="none"`;
-  }
-
+/**
+ * L'encre que le filtre laisse à une couleur, en gris : blanc, elle couvre ;
+ * noir, elle est découpée. C'est la luminance que lit le masque.
+ */
+function coverage(color: string, ink: Ink): string {
   const light = luminance(color);
   if (light === null) {
-    return `${attribute}="${color}"`;
+    return color;
   }
 
   const alpha = Math.min(1, Math.max(0, ink.slope * light + ink.intercept));
-  if (alpha <= 0.02) {
-    return `${attribute}="none"`;
-  }
+  const level = Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, '0');
 
-  const rounded = Math.round(alpha * 100) / 100;
-
-  return rounded >= 1
-    ? `${attribute}="${ink.color}"`
-    : `${attribute}="${ink.color}" ${attribute}-opacity="${rounded}"`;
+  return `#${level}${level}${level}`;
 }
 
-function recolor(markup: string, ink: Ink): string {
-  return markup.replace(/\b(fill|stroke)="([^"]*)"/g, (_, name: 'fill' | 'stroke', color: string) =>
-    inked(name, color, ink),
+function toCoverage(markup: string, ink: Ink): string {
+  return markup.replace(
+    /\b(fill|stroke)="([^"]*)"/g,
+    (_, name: string, color: string) => `${name}="${coverage(color, ink)}"`,
   );
 }
 
@@ -215,7 +213,9 @@ function closingOf(svg: string, tag: string, from: number): number {
  *
  * - **L'encre** (`feFlood` + `feFuncA`) repeint le pictogramme, dessiné clair,
  *   dans la couleur du tampon : l'opacité suit la luminance de chaque couleur,
- *   le sombre devient transparent. On applique ce calcul aux couleurs du groupe.
+ *   et un détail sombre posé sur du clair se **découpe** (le « 100 » du disque).
+ *   Le groupe devient donc un masque de luminance sur un aplat d'encre ; le
+ *   rendre transparent ne suffit pas, le clair dessous resterait plein.
  * - **La texture** (`feTurbulence`, `feDisplacementMap`) use les bords : on la
  *   retire, le tampon reste lisible, simplement plus net.
  */
@@ -223,14 +223,18 @@ function resolveFilters(svg: string): string {
   const inks = new Map<string, Ink>();
   const source = svg.replace(
     /<filter\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/filter>/g,
-    (_, id: string, body: string) => {
+    (whole, id: string, body: string) => {
       const floods = [...body.matchAll(/flood-color="([^"]+)"/g)].map((m) => m[1]);
       const funcA = /<feFuncA\b[^>]*>/.exec(body)?.[0];
       if (funcA !== undefined && floods.length > 0) {
+        const tag = whole.slice(0, whole.indexOf('>') + 1);
         inks.set(id, {
           color: floods[floods.length - 1],
           slope: attribute(funcA, 'slope') ?? 1,
           intercept: attribute(funcA, 'intercept') ?? 0,
+          region:
+            `x="${attribute(tag, 'x') ?? 0}" y="${attribute(tag, 'y') ?? 0}" ` +
+            `width="${attribute(tag, 'width') ?? 200}" height="${attribute(tag, 'height') ?? 250}"`,
         });
       }
 
@@ -253,12 +257,13 @@ function resolveFilters(svg: string): string {
       continue;
     }
 
-    // Une forme sans remplissage déclaré est noire : l'encre la rend transparente.
-    const head = recolor(open, ink);
-    out += /\sfill="/.test(head) ? head : head.replace(/>$/, ' fill="none">');
-
+    // Une forme sans remplissage déclaré reste noire : le masque la découpe,
+    // comme le filtre.
     const end = closingOf(source, tag, copied);
-    out += recolor(source.slice(copied, end), ink);
+    out +=
+      `${toCoverage(open, ink)}<mask id="${id}-ink" maskUnits="userSpaceOnUse" ${ink.region}>` +
+      `${toCoverage(source.slice(copied, end), ink)}</mask>` +
+      `<rect ${ink.region} fill="${ink.color}" mask="url(#${id}-ink)"/>`;
     copied = end;
     filtered.lastIndex = end;
   }
