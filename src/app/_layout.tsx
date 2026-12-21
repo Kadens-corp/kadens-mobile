@@ -241,6 +241,11 @@ function RootScreens() {
             <Stack.Screen name="badges" />
           </Stack.Protected>
 
+          {/* Le banc d'essai des badges : absent d'une version publiée. */}
+          <Stack.Protected guard={__DEV__ && readyForApp}>
+            <Stack.Screen name="dev-badges" />
+          </Stack.Protected>
+
           <Stack.Protected guard={signedIn && session.awaitingFirstSync}>
             <Stack.Screen name="bootstrapping" />
           </Stack.Protected>

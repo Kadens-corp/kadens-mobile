@@ -8,6 +8,8 @@
 // configure (résolution des alias, assets, web).
 const { getDefaultConfig } = require('expo/metro-config');
 
+const { withDevBadges } = require('./tools/dev-badges');
+
 const config = getDefaultConfig(__dirname);
 
 config.resolver.sourceExts.push('sql');
@@ -39,5 +41,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   // l'intérieur du nôtre — l'appeler ici n'est pas une récursion.
   return context.resolveRequest(context, moduleName, platform);
 };
+
+// Le catalogue des badges pour l'écran `dev-badges` : servi par Metro, donc en
+// développement seulement (cf. `tools/dev-badges.js`).
+config.server.enhanceMiddleware = withDevBadges;
 
 module.exports = config;

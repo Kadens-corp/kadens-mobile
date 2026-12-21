@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BadgeArt, EmptyState, Header, Sheet } from '@/components';
+import { BadgeArt, Button, EmptyState, Header, Sheet } from '@/components';
 import type { BadgeCard, BadgeTitle } from '@/db';
 import { useBadgeShelf } from '@/session';
 import { space, text, themed, useStyles } from '@/theme';
@@ -114,6 +114,13 @@ export default function BadgesScreen() {
       <ScrollView
         contentContainerStyle={[styles.page, { paddingBottom: space[8] + insets.bottom }]}
       >
+        {__DEV__ && (
+          <Button
+            label="Tester tous les badges"
+            variant="secondary"
+            onPress={() => router.push('/dev-badges')}
+          />
+        )}
         {content()}
       </ScrollView>
       <DetailSheet detail={open} onClose={() => setOpen(null)} />
