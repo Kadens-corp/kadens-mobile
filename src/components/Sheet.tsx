@@ -45,13 +45,23 @@ export type SheetProps = {
   onClose: () => void;
   /** Titre de la feuille. Écrit par l'app : condensé capitales (règle 4). */
   title?: string;
+  /** Le titre reste sur une ligne et rapetisse s'il est trop long (nom de badge). */
+  titleOneLine?: boolean;
   children?: ReactNode;
   /** Barre d'actions posée sous le contenu, hors de la zone défilante. */
   footer?: ReactNode;
   testID?: string;
 };
 
-export function Sheet({ visible, onClose, title, children, footer, testID }: SheetProps) {
+export function Sheet({
+  visible,
+  onClose,
+  title,
+  titleOneLine = false,
+  children,
+  footer,
+  testID,
+}: SheetProps) {
   const styles = useStyles(sheets);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardOverlap();
@@ -85,7 +95,12 @@ export function Sheet({ visible, onClose, title, children, footer, testID }: She
         <View style={styles.sheet}>
           <View style={styles.head}>
             {title ? (
-              <Text accessibilityRole="header" style={styles.title}>
+              <Text
+                accessibilityRole="header"
+                style={styles.title}
+                numberOfLines={titleOneLine ? 1 : undefined}
+                adjustsFontSizeToFit={titleOneLine}
+              >
                 {title}
               </Text>
             ) : (

@@ -121,6 +121,9 @@ export default function BadgesScreen() {
   );
 }
 
+/** Un nom de badge tient sur une ligne : trop long pour sa place, il rapetisse. */
+const oneLine = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
+
 type Detail =
   { kind: 'card'; card: BadgeCard } | { kind: 'title'; title: BadgeTitle; league: string };
 
@@ -143,7 +146,7 @@ function Cell({
       style={({ pressed }) => [styles.cell, { width }, pressed && styles.pressed]}
     >
       <BadgeArt svg={card.svg} width={width} locked={!card.earned} />
-      <Text style={[styles.cellName, !card.earned && styles.locked]} numberOfLines={2}>
+      <Text style={[styles.cellName, !card.earned && styles.locked]} {...oneLine}>
         {card.name}
       </Text>
       <Text style={styles.cellMeta}>{card.label}</Text>
@@ -182,7 +185,9 @@ function TitleRow({
     >
       <BadgeArt svg={title.svg} width={44} locked={!mine} />
       <View style={styles.titleText}>
-        <Text style={[styles.titleName, !mine && styles.locked]}>{title.name}</Text>
+        <Text style={[styles.titleName, !mine && styles.locked]} {...oneLine}>
+          {title.name}
+        </Text>
         <Text style={styles.cellMeta}>{meta}</Text>
       </View>
     </Pressable>
@@ -206,7 +211,7 @@ function DetailSheet({ detail, onClose }: { detail: Detail | null; onClose: () =
           : 'Personne ne le détient encore : le premier qui s’y met le prend.';
 
     return (
-      <Sheet visible onClose={onClose} title={title.name}>
+      <Sheet visible onClose={onClose} title={title.name} titleOneLine>
         <View style={styles.detail}>
           <BadgeArt svg={title.svg} width={180} locked={title.state !== 'mine'} />
           <Text style={styles.eyebrow}>Titre · {league}</Text>
@@ -220,7 +225,7 @@ function DetailSheet({ detail, onClose }: { detail: Detail | null; onClose: () =
   const { card } = detail;
 
   return (
-    <Sheet visible onClose={onClose} title={card.name}>
+    <Sheet visible onClose={onClose} title={card.name} titleOneLine>
       <View style={styles.detail}>
         <BadgeArt svg={card.svg} width={180} locked={!card.earned} />
         <Text style={styles.eyebrow}>{card.earned ? 'Gagné' : 'À gagner'}</Text>
@@ -287,7 +292,12 @@ const sheets = themed((c) => ({
   grid: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space[4] },
   cell: { alignItems: 'center' as const, gap: space[1] },
   pressed: { opacity: 0.7 },
-  cellName: { ...text.action, color: c.text, textAlign: 'center' as const },
+  cellName: {
+    ...text.action,
+    color: c.text,
+    alignSelf: 'stretch' as const,
+    textAlign: 'center' as const,
+  },
   cellMeta: { ...text.eyebrow, color: c.textSecondary, textAlign: 'center' as const },
   locked: { color: c.textSecondary },
   miniTrack: { width: '70%' as const, height: 3, backgroundColor: c.track, marginTop: space[1] },

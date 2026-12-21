@@ -3,11 +3,14 @@
  * geste qu'il offre. Le mouvement ne se teste pas ici, il se regarde.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { BadgeUnlock } from '@/components';
 import type { BadgeUnlock as Unlock } from '@/db';
+
+import { fitNameSize, NAME_SIZE } from '../badgeName';
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -57,11 +60,46 @@ describe('BadgeUnlock', () => {
     expect(screen.getByText('Kadens Bêta')).toBeTruthy();
   });
 
+  it('ramène un nom trop large à la taille où il tient sur une ligne', async () => {
+    await show(badge({ name: 'Club des 100' }));
+    const width = 900;
+
+    await fireEvent(
+      screen.getByTestId('badge-name-probe', { includeHiddenElements: true }),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 0, width, height: 60 } },
+      },
+    );
+
+    const row = screen.getByLabelText('Club des 100');
+    const { fontSize } = StyleSheet.flatten(within(row).getByText('L').props.style);
+    const { width: screenWidth } = Dimensions.get('window');
+    expect(StyleSheet.flatten(row.props.style).flexWrap).toBe('nowrap');
+    expect((width * fontSize) / NAME_SIZE).toBeLessThanOrEqual(screenWidth - 116);
+  });
+
   it('passe à la suite sur « Continuer »', async () => {
     const onContinue = await show(badge());
 
     await fireEvent.press(screen.getByRole('button', { name: 'Continuer' }));
 
     expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('fitNameSize', () => {
+  it('garde la pleine taille quand le nom tient', () => {
+    expect(fitNameSize({ available: 244, letters: 4, measured: 100, pixel: 0.5 })).toBe(NAME_SIZE);
+  });
+
+  // Du plus court au plus long que la base accepte (80 caractères), lettres larges comprises.
+  it.each([12, 19, 27, 80])('tient sur une ligne avec %i lettres', (letters) => {
+    for (const available of [204, 244, 296]) {
+      const measured = letters * NAME_SIZE * 0.7;
+      const size = fitNameSize({ available, letters, measured, pixel: 1 / 3 });
+
+      expect((measured * size) / NAME_SIZE + letters / 3).toBeLessThanOrEqual(available);
+    }
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Animated,
   Easing,
+  PixelRatio,
   Pressable,
   StyleSheet,
   Text,
@@ -15,6 +16,7 @@ import type { BadgeUnlock as Unlock } from '@/db';
 import { fontFamily, letterSpacing, useColors } from '@/theme';
 
 import { BadgeArt } from './BadgeArt';
+import { fitNameSize, NAME_SIZE } from './badgeName';
 
 export interface BadgeUnlockProps {
   badge: Unlock;
@@ -39,6 +41,10 @@ const T = {
 
 const PIECES = 30;
 
+/** Ce que l'écran et le ruban prennent de chaque côté du nom. */
+const TEXT_MARGIN = 24;
+const RIBBON_PADDING = 34;
+
 /**
  * L'écran de déblocage d'un badge (#145), environ trois secondes : les rayons
  * tournent, la médaille tombe en tournant comme une pièce et s'écrase, flash,
@@ -57,7 +63,14 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
   const insets = useSafeAreaInsets();
   const { width: screen } = useWindowDimensions();
   const letters = useMemo(() => Array.from(badge.name.toUpperCase()), [badge.name]);
-  const nameSize = Math.min(52, Math.floor((screen - 120) / Math.max(4, letters.length * 0.5)));
+  // La largeur réelle du nom, mesurée à sa pleine taille (cf. la sonde plus bas).
+  const [measured, setMeasured] = useState<number | null>(null);
+  const nameSize = fitNameSize({
+    available: screen - 2 * (TEXT_MARGIN + RIBBON_PADDING),
+    letters: letters.length,
+    measured,
+    pixel: 1 / PixelRatio.get(),
+  });
 
   // Créées une fois : la scène est remontée par badge, jamais rejouée en place.
   const [v] = useState(() => ({
@@ -325,6 +338,35 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
           </Animated.View>
         </View>
 
+        {/* La sonde : le nom à sa pleine taille, invisible et sans borne de
+            largeur. Le nom tient toujours sur une ligne, quel que soit le badge,
+            parce que sa taille vient de cette mesure et pas d'une estimation. */}
+        <View
+          style={styles.probe}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View
+            testID="badge-name-probe"
+            style={styles.letters}
+            onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
+          >
+            {letters.map((letter, i) => (
+              <Text
+                key={i}
+                allowFontScaling={false}
+                style={[
+                  styles.letter,
+                  { fontSize: NAME_SIZE, letterSpacing: letterSpacing(0.04, NAME_SIZE) },
+                ]}
+              >
+                {letter === ' ' ? '\u00a0' : letter}
+              </Text>
+            ))}
+          </View>
+        </View>
+
         <View style={styles.textBox}>
           <Animated.View
             style={[
@@ -355,6 +397,7 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
               {letters.map((letter, i) => (
                 <Animated.Text
                   key={i}
+                  allowFontScaling={false}
                   style={[
                     styles.letter,
                     {
@@ -576,8 +619,23 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 999,
   },
-  textBox: { position: 'absolute', left: 24, right: 24, top: '58%', alignItems: 'center' },
-  ribbon: { paddingHorizontal: 34, paddingVertical: 8, maxWidth: '100%' },
+  probe: { position: 'absolute', left: 0, top: 0, width: 10000, flexDirection: 'row', opacity: 0 },
+  textBox: {
+    position: 'absolute',
+    left: TEXT_MARGIN,
+    right: TEXT_MARGIN,
+    top: '58%',
+    alignItems: 'center',
+  },
+  // `minHeight` : les replis ont une hauteur fixe, un nom long (donc petit) ne
+  // doit pas laisser le ruban plus bas qu'eux.
+  ribbon: {
+    paddingHorizontal: RIBBON_PADDING,
+    paddingVertical: 8,
+    minHeight: 64,
+    maxWidth: '100%',
+    justifyContent: 'center',
+  },
   fold: {
     position: 'absolute',
     top: 10,
@@ -588,8 +646,8 @@ const styles = StyleSheet.create({
   },
   foldLeft: { left: -18, borderLeftWidth: 18, borderLeftColor: 'transparent' },
   foldRight: { right: -18, borderRightWidth: 18, borderRightColor: 'transparent' },
-  letters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
-  letter: { fontFamily: fontFamily('display', '800'), lineHeight: undefined },
+  letters: { flexDirection: 'row', flexWrap: 'nowrap', justifyContent: 'center' },
+  letter: { fontFamily: fontFamily('display', '800'), lineHeight: undefined, flexShrink: 0 },
   details: { alignItems: 'center', marginTop: 22, width: '100%' },
   level: {
     fontFamily: fontFamily('mono', '600'),
