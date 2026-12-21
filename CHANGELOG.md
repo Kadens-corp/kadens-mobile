@@ -25,8 +25,13 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
   gagnés, un cachet de cire par secret à trouver et les badges à gagner, grisés,
   avec la progression d'un palier. Chaque badge s'ouvre en grand avec ses
   niveaux datés. Elle se lit hors ligne, telle qu'à la dernière synchronisation.
-  Nécessite un serveur avec les badges ; nouvelle dépendance native
-  (`expo-haptics`), donc une nouvelle installation de l'app.
+  Nécessite un serveur avec les badges ; nouvelles dépendances natives
+  (`expo-haptics`, `expo-audio`), donc une nouvelle installation de l'app.
+- **Un son de métal à l'impact**, par-dessus la musique sans la couper. Il se
+  coupe dans les réglages, « Son des badges ».
+- **Quatre mises en scène de plus** : la médaille du niveau d'avant se retourne
+  dans le nouveau métal, le cachet d'un secret se fend, la couture d'un écusson
+  en fait le tour, et la valeur qu'un titre vient de battre se raye.
 
 ## [1.8.0] - 2026-12-16
 

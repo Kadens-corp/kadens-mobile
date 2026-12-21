@@ -10,13 +10,16 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Mask, Polygon, RadialGradient, Stop } from 'react-native-svg';
 
 import type { BadgeUnlock as Unlock } from '@/db';
 import { fontFamily, letterSpacing, useColors } from '@/theme';
 
 import { BadgeArt } from './BadgeArt';
 import { fitNameSize, NAME_SIZE } from './badgeName';
+import { halfOfSeal, SEAM_LENGTH, SEAM_POINTS, splitSeam } from './badgeSvg';
+
+const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
 
 export interface BadgeUnlockProps {
   badge: Unlock;
@@ -31,11 +34,13 @@ export interface BadgeUnlockProps {
 /** Les temps de la scène, en millisecondes : ceux de la maquette et du web. */
 const T = {
   impact: 1200,
+  seam: 1350,
   ribbon: 1700,
   letters: 1850,
   letterStep: 60,
   text: 2350,
   bar: 2600,
+  strike: 2850,
   button: 3000,
 };
 
@@ -51,7 +56,11 @@ const RIBBON_PADDING = 34;
  * secousse, ondes de choc et confettis, le ruban se déroule et le nom arrive
  * lettre par lettre, puis le niveau, la jauge du suivant et « Continuer ».
  * Un exploit s'abat comme un tampon (sur son disque de papier, l'encre se lit
- * mal sur la nuit), un titre descend comme une bannière.
+ * mal sur la nuit), un titre descend comme une bannière et la valeur battue se
+ * raye. La couture d'un écusson en fait le tour.
+ *
+ * `badge.before` passe devant la famille : la médaille du niveau d'avant se
+ * retourne dans le nouveau métal, le cachet d'un secret se fend sur le badge.
  *
  * Tout passe par l'`Animated` du cœur et le pilote natif (`transform`,
  * `opacity`), comme le reste de l'app (`theme/motion.ts`) ; seule la jauge,
@@ -84,8 +93,27 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
     letters: letters.map(() => new Animated.Value(reduced ? 1 : 0)),
     text: new Animated.Value(reduced ? 1 : 0),
     bar: new Animated.Value(reduced ? 1 : 0),
+    strike: new Animated.Value(reduced ? 1 : 0),
+    // Le cachet a disparu une fois la scène jouée, donc aussi quand elle ne l'est pas.
+    seal: new Animated.Value(reduced ? 1 : 0),
+    crack: new Animated.Value(reduced ? 1 : 0),
+    seam: new Animated.Value(reduced ? 1 : 0),
     button: new Animated.Value(reduced ? 1 : 0),
   }));
+
+  const before = badge.before ?? null;
+  const entrance: Entrance = before?.kind ?? badge.family;
+  const seam = useMemo(
+    () => (badge.family === 'event' && badge.svg && !reduced ? splitSeam(badge.svg) : null),
+    [badge.family, badge.svg, reduced],
+  );
+  const halves = useMemo(
+    () =>
+      before?.kind === 'seal' && !reduced
+        ? { left: halfOfSeal(before.svg, 'left'), right: halfOfSeal(before.svg, 'right') }
+        : null,
+    [before, reduced],
+  );
 
   const pieces = useMemo(
     () =>
@@ -108,12 +136,7 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
     const native = { useNativeDriver: true };
     const at = (ms: number, animation: Animated.CompositeAnimation) =>
       Animated.sequence([Animated.delay(ms), animation]);
-    const coin =
-      badge.family === 'feat'
-        ? { delay: 750, duration: 700 }
-        : badge.family === 'title'
-          ? { delay: 550, duration: 900 }
-          : { delay: 450, duration: 1050 };
+    const coin = COIN[entrance];
 
     const spin = Animated.loop(
       Animated.timing(v.spin, { toValue: 1, duration: 24000, easing: Easing.linear, ...native }),
@@ -126,10 +149,23 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
         Animated.timing(v.coin, {
           toValue: 1,
           duration: coin.duration,
+          easing: entrance === 'upgrade' ? Easing.linear : Easing.bezier(0.25, 0.75, 0.3, 1),
+          ...native,
+        }),
+      ),
+      at(
+        150,
+        Animated.timing(v.seal, {
+          toValue: 1,
+          duration: 1050,
           easing: Easing.bezier(0.25, 0.75, 0.3, 1),
           ...native,
         }),
       ),
+      at(T.impact, Animated.timing(v.crack, { toValue: 1, duration: 800, ...native })),
+      // Une propriété SVG ne passe pas par le pilote natif.
+      at(T.seam, Animated.timing(v.seam, { toValue: 1, duration: 1000, useNativeDriver: false })),
+      at(T.strike, Animated.timing(v.strike, { toValue: 1, duration: 350, ...native })),
       at(T.impact, Animated.timing(v.impact, { toValue: 1, duration: 900, ...native })),
       at(
         T.impact,
@@ -199,7 +235,7 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const coinStyle = coinMotion(badge.family, v.coin);
+  const coinStyle = coinMotion(entrance, v.coin);
   const shake = {
     transform: [
       {
@@ -334,8 +370,24 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
             {badge.family === 'feat' && (
               <View style={[styles.paper, { backgroundColor: c.badgeCream }]} />
             )}
-            <BadgeArt svg={badge.svg} width={240} />
+            <BadgeArt svg={seam?.svg ?? badge.svg} width={240} />
+            {seam !== null && <Seam color={seam.color} progress={v.seam} />}
           </Animated.View>
+          {before?.kind === 'upgrade' && !reduced && (
+            <Animated.View style={[StyleSheet.absoluteFill, previousMotion(v.coin)]}>
+              <BadgeArt svg={before.svg} width={240} />
+            </Animated.View>
+          )}
+          {halves !== null && (
+            <Animated.View style={[StyleSheet.absoluteFill, coinMotion('tier', v.seal)]}>
+              <Animated.View style={[StyleSheet.absoluteFill, crackMotion(v.crack, -1)]}>
+                <BadgeArt svg={halves.left} width={240} />
+              </Animated.View>
+              <Animated.View style={[StyleSheet.absoluteFill, crackMotion(v.crack, 1)]}>
+                <BadgeArt svg={halves.right} width={240} />
+              </Animated.View>
+            </Animated.View>
+          )}
         </View>
 
         {/* La sonde : le nom à sa pleine taille, invisible et sans borne de
@@ -438,6 +490,21 @@ export function BadgeUnlock({ badge, onContinue, onImpact, reduced = false }: Ba
                   : badge.levelLabel}
               </Text>
             ) : null}
+            {badge.beaten ? (
+              <View
+                style={styles.beaten}
+                accessible
+                accessibilityLabel={`Ancien record : ${badge.beaten}`}
+              >
+                <Text style={[styles.beatenLabel, { color: c.badgeCream }]}>{badge.beaten}</Text>
+                <Animated.View
+                  style={[
+                    styles.strike,
+                    { backgroundColor: c.badgeRibbon, transform: [{ scaleX: v.strike }] },
+                  ]}
+                />
+              </View>
+            ) : null}
             <Text style={[styles.description, { color: c.badgeCream }]}>{badge.description}</Text>
             {badge.next ? (
               <View style={styles.gauge}>
@@ -503,9 +570,150 @@ function scatter(piece: number, axis: number): number {
   return x - Math.floor(x);
 }
 
-/** Comment le dessin arrive : une pièce qui tombe, un tampon qui s'abat, une bannière qui descend. */
-function coinMotion(family: Unlock['family'], value: Animated.Value) {
-  if (family === 'feat') {
+type Entrance = Unlock['family'] | 'upgrade' | 'seal';
+
+/** Quand le dessin part, et combien de temps il met : il touche à `T.impact`. */
+const COIN: Record<Entrance, { delay: number; duration: number }> = {
+  tier: { delay: 450, duration: 1050 },
+  event: { delay: 450, duration: 1050 },
+  feat: { delay: 750, duration: 700 },
+  title: { delay: 550, duration: 900 },
+  upgrade: { delay: 0, duration: 1400 },
+  seal: { delay: T.impact, duration: 350 },
+};
+
+/** Le trajet commun aux deux faces : monter, se retourner, s'écraser à 1,2 s (0,86). */
+function flip(value: Animated.Value) {
+  return {
+    lift: value.interpolate({
+      inputRange: [0, 0.18, 0.45, 0.86, 0.93, 1],
+      outputRange: [0, 0, -30, 14, -6, 0],
+    }),
+    scaleX: value.interpolate({
+      inputRange: [0, 0.18, 0.45, 0.86, 0.93, 1],
+      outputRange: [0.9, 1, 1.1, 1.06, 0.98, 1],
+    }),
+    scaleY: value.interpolate({
+      inputRange: [0, 0.18, 0.45, 0.86, 0.93, 1],
+      outputRange: [0.9, 1, 1.1, 0.94, 1.02, 1],
+    }),
+  };
+}
+
+/**
+ * La médaille d'avant, jusqu'à la tranche. React Native n'a pas de faces dans
+ * un même espace 3D : deux vues tournent, et l'une remplace l'autre quand la
+ * médaille est de profil, donc invisible.
+ */
+function previousMotion(value: Animated.Value) {
+  const { lift, scaleX, scaleY } = flip(value);
+
+  return {
+    opacity: value.interpolate({
+      inputRange: [0, 0.18, 0.655, 0.656],
+      outputRange: [0, 1, 1, 0],
+      extrapolate: 'clamp' as const,
+    }),
+    transform: [
+      { perspective: 900 },
+      { translateY: lift },
+      {
+        rotateY: value.interpolate({
+          inputRange: [0, 0.45, 0.655, 1],
+          outputRange: ['0deg', '0deg', '90deg', '90deg'],
+        }),
+      },
+      { scaleX },
+      { scaleY },
+    ],
+  };
+}
+
+/** Une moitié du cachet part sur le côté en tournant. */
+function crackMotion(value: Animated.Value, side: -1 | 1) {
+  return {
+    opacity: value.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1, 0] }),
+    transform: [
+      { translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, 150 * side] }) },
+      { translateY: value.interpolate({ inputRange: [0, 1], outputRange: [0, 90] }) },
+      {
+        rotate: value.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${50 * side}deg`] }),
+      },
+    ],
+  };
+}
+
+/**
+ * La couture d'un écusson, cousue point par point. Elle est déjà en pointillés :
+ * c'est un masque plein, dessiné par-dessus, qui la découvre.
+ */
+function Seam({ color, progress }: { color: string; progress: Animated.Value }) {
+  return (
+    <Svg width={240} height={300} viewBox="0 0 200 250" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Mask id="seam" maskUnits="userSpaceOnUse" x={0} y={0} width={200} height={250}>
+          <AnimatedPolygon
+            points={SEAM_POINTS}
+            fill="none"
+            stroke="white"
+            strokeWidth={6}
+            strokeDasharray={[SEAM_LENGTH, SEAM_LENGTH]}
+            strokeDashoffset={progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [SEAM_LENGTH, 0],
+            })}
+          />
+        </Mask>
+      </Defs>
+      <Polygon
+        points={SEAM_POINTS}
+        fill="none"
+        stroke={color}
+        strokeWidth={2.5}
+        strokeDasharray={[5, 4]}
+        mask="url(#seam)"
+      />
+    </Svg>
+  );
+}
+
+/**
+ * Comment le dessin arrive : une pièce qui tombe, un tampon qui s'abat, une
+ * bannière qui descend, une médaille qui se retourne, un badge sous un cachet.
+ */
+function coinMotion(entrance: Entrance, value: Animated.Value) {
+  if (entrance === 'upgrade') {
+    const { lift, scaleX, scaleY } = flip(value);
+
+    return {
+      opacity: value.interpolate({
+        inputRange: [0.655, 0.656],
+        outputRange: [0, 1],
+        extrapolate: 'clamp' as const,
+      }),
+      transform: [
+        { perspective: 900 },
+        { translateY: lift },
+        {
+          rotateY: value.interpolate({
+            inputRange: [0, 0.655, 0.86, 1],
+            outputRange: ['-90deg', '-90deg', '0deg', '0deg'],
+          }),
+        },
+        { scaleX },
+        { scaleY },
+      ],
+    };
+  }
+
+  if (entrance === 'seal') {
+    return {
+      opacity: value.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+      transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+    };
+  }
+
+  if (entrance === 'feat') {
     return {
       opacity: value.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
       transform: [
@@ -520,7 +728,7 @@ function coinMotion(family: Unlock['family'], value: Animated.Value) {
     };
   }
 
-  if (family === 'title') {
+  if (entrance === 'title') {
     return {
       opacity: value.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 1] }),
       transform: [
@@ -661,6 +869,15 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily('body', '400'),
     fontSize: 17,
     textAlign: 'center',
+  },
+  beaten: { marginTop: 6, justifyContent: 'center' },
+  beatenLabel: { fontFamily: fontFamily('mono', '600'), fontSize: 11, opacity: 0.6 },
+  strike: {
+    position: 'absolute',
+    left: -4,
+    right: -4,
+    height: 2,
+    transformOrigin: 'left',
   },
   gauge: { marginTop: 26, width: 280, maxWidth: '100%' },
   gaugeLabel: {

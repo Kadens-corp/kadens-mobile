@@ -60,7 +60,18 @@ function labelOf(badge, level) {
   return badge.family === 'title' ? (TITLE_VALUES[badge.unit] ?? null) : null;
 }
 
-function readCatalogue(dir, secret, now) {
+/** Une valeur un peu plus basse, pour voir l'ancien record se rayer. */
+const BEATEN_VALUES = {
+  kg: '135 kg',
+  s: '1:04:52',
+  km: '19 km',
+  reps: '29 reps',
+  exos: '13 exos',
+  séances: '20 séances',
+  'm D+': '1 125 m D+',
+};
+
+function readCatalogue(dir, secret, now, seal) {
   const file = path.join(dir, 'catalogue.json');
   if (!fs.existsSync(file)) {
     return [];
@@ -74,7 +85,17 @@ function readCatalogue(dir, secret, now) {
   return JSON.parse(fs.readFileSync(file, 'utf8')).badges.flatMap((badge) =>
     levelsOf(badge).map((level) => {
       const tiered = badge.family === 'tier';
-      const art = path.join(dir, 'art', `${badge.key}${tiered ? `-${level}` : ''}.svg`);
+      const artOf = (n) => path.join(dir, 'art', `${badge.key}${tiered ? `-${n}` : ''}.svg`);
+      const art = artOf(level);
+      const previous = tiered && level > 1 ? artOf(level - 1) : null;
+      let before = null;
+      if (previous !== null) {
+        before = fs.existsSync(previous)
+          ? { kind: 'upgrade', svg: fs.readFileSync(previous, 'utf8').trim() }
+          : null;
+      } else if (secret && seal !== null) {
+        before = { kind: 'seal', svg: seal };
+      }
 
       return {
         key: badge.key,
@@ -93,6 +114,8 @@ function readCatalogue(dir, secret, now) {
               .replaceAll('{{date}}', date)
               .replaceAll('{{level}}', String(level))
           : null,
+        before,
+        beaten: badge.family === 'title' ? (BEATEN_VALUES[badge.unit] ?? null) : null,
         next:
           tiered && level < badge.tiers.length
             ? { level: level + 1, label: tierLabel(badge, level + 1), progress: 0.4 }
@@ -104,9 +127,12 @@ function readCatalogue(dir, secret, now) {
 
 /** Tout le catalogue en déblocages, publics puis secrets. */
 function badgeUnlocks(root, now = new Date()) {
+  const sealFile = path.join(root, 'data/badges/art/_seal.svg');
+  const seal = fs.existsSync(sealFile) ? fs.readFileSync(sealFile, 'utf8').trim() : null;
+
   return [
-    ...readCatalogue(path.join(root, 'data/badges'), false, now),
-    ...readCatalogue(path.join(root, 'var/badges'), true, now),
+    ...readCatalogue(path.join(root, 'data/badges'), false, now, seal),
+    ...readCatalogue(path.join(root, 'var/badges'), true, now, seal),
   ];
 }
 

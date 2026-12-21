@@ -6,6 +6,7 @@ import getDevServer from 'react-native/Libraries/Core/Devtools/getDevServer';
 
 import { BadgeArt, BadgeUnlock, Button, EmptyState, FilterChip, Header } from '@/components';
 import type { BadgeUnlock as Unlock } from '@/db';
+import { useBadgeImpact } from '@/session';
 import { space, text, themed, useStyles } from '@/theme';
 
 const FILTERS = [
@@ -30,6 +31,7 @@ export default function DevBadgesScreen() {
   const styles = useStyles(sheets);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const onImpact = useBadgeImpact();
   const [badges, setBadges] = useState<Unlock[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('all');
@@ -145,6 +147,7 @@ export default function DevBadgesScreen() {
             key={`${current.key}-${current.level}`}
             badge={current}
             reduced={!animated}
+            onImpact={onImpact}
             onContinue={() => setIndex(index + 1 < shown.length ? index + 1 : null)}
           />
           <Pressable

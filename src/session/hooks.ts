@@ -456,6 +456,7 @@ export function usePreferences(): Omit<PreferenceRow, 'id'> {
         ? {
             restSeconds: row.restSeconds,
             vibrate: row.vibrate,
+            badgeSound: row.badgeSound,
             autoRest: row.autoRest,
             silhouette: row.silhouette,
             theme: row.theme,

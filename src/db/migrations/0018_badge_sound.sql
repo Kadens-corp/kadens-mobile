@@ -1,0 +1,1 @@
+ALTER TABLE `preference` ADD `badge_sound` integer DEFAULT true NOT NULL;

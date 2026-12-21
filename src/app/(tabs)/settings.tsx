@@ -546,6 +546,13 @@ function DisplayGroup() {
           ))}
         </View>
       </Line>
+      <View style={styles.inset}>
+        <Switch
+          label="Son des badges"
+          value={preferences.badgeSound}
+          onValueChange={(badgeSound) => patchPreferences({ badgeSound })}
+        />
+      </View>
     </Group>
   );
 }

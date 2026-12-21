@@ -1,5 +1,4 @@
 import { router, Stack, usePathname, type ErrorBoundaryProps } from 'expo-router';
-import * as Haptics from 'expo-haptics';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -9,8 +8,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { restoreSession, setApiBaseUrl, useSession } from '@/api';
 import { BadgeUnlock, Fault } from '@/components';
-import { getPreferences, getSyncState, useDatabaseMigrations } from '@/db';
-import { initRestNotifications, markUnlocksShown, usePendingUnlocks } from '@/session';
+import { getSyncState, useDatabaseMigrations } from '@/db';
+import {
+  initRestNotifications,
+  markUnlocksShown,
+  useBadgeImpact,
+  usePendingUnlocks,
+  type PendingUnlock,
+} from '@/session';
 import { useAppVersionCheck, useSyncTriggers } from '@/sync';
 import {
   themed,
@@ -377,13 +382,10 @@ const sheets = themed((c) => ({
  * **Jamais pendant une séance en cours** : on n'interrompt pas quelqu'un barre
  * en main. L'écran de clôture et celui du ressenti, eux, l'accueillent.
  *
- * L'impact vibre par `expo-haptics`, sauf si la vibration est coupée dans les
- * réglages : un seul interrupteur pour tout ce qui vibre.
  */
 function BadgeCelebrations() {
   const pending = usePendingUnlocks();
   const pathname = usePathname();
-  const reduced = useReducedMotion();
   const current = pending[0];
   const live = /^\/session\/[^/]+$/.test(pathname);
 
@@ -391,7 +393,14 @@ function BadgeCelebrations() {
     return null;
   }
 
-  const done = () => markUnlocksShown([current.id]);
+  return <Celebration unlock={current} />;
+}
+
+/** À part : le lecteur du son ne vit que tant qu'un badge se joue. */
+function Celebration({ unlock }: { unlock: PendingUnlock }) {
+  const reduced = useReducedMotion();
+  const onImpact = useBadgeImpact();
+  const done = () => markUnlocksShown([unlock.id]);
 
   return (
     <Modal
@@ -402,15 +411,11 @@ function BadgeCelebrations() {
       onRequestClose={done}
     >
       <BadgeUnlock
-        key={current.id}
-        badge={current.badge}
+        key={unlock.id}
+        badge={unlock.badge}
         reduced={reduced}
         onContinue={done}
-        onImpact={() => {
-          if (getPreferences().vibrate) {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => undefined);
-          }
-        }}
+        onImpact={onImpact}
       />
     </Modal>
   );

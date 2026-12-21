@@ -295,3 +295,47 @@ export function prepareBadgeSvg(svg: string): string {
       )
   );
 }
+
+/** Le contour cousu, le même sur tous les écussons d'événement (cadre 200 × 250). */
+export const SEAM_POINTS = '100,48 169.3,88 169.3,168 100,208 30.7,168 30.7,88';
+
+/** Six côtés de 80 unités. */
+export const SEAM_LENGTH = 480;
+
+/**
+ * Sort la couture du dessin pour la coudre à l'écran : le dessin sans elle, et
+ * sa couleur. `null` si l'écusson n'en a pas.
+ */
+export function splitSeam(svg: string): { svg: string; color: string } | null {
+  for (const [tag] of svg.matchAll(/<polygon\b[^>]*?(?:\/>|>\s*<\/polygon>)/g)) {
+    const color = /\sstroke="([^"]+)"/.exec(tag)?.[1];
+    if (
+      tag.includes(`points="${SEAM_POINTS}"`) &&
+      tag.includes('stroke-dasharray=') &&
+      color !== undefined
+    ) {
+      return { svg: svg.replace(tag, ''), color };
+    }
+  }
+
+  return null;
+}
+
+const CRACK = '108,0 92,75 112,112 88,155 106,195 96,250';
+
+/** La moitié d'un cachet de cire, découpée le long de la cassure. */
+export function halfOfSeal(svg: string, side: 'left' | 'right'): string {
+  const start = svg.indexOf('>') + 1;
+  const end = svg.lastIndexOf('</svg>');
+  if (start === 0 || end < start) {
+    return svg;
+  }
+
+  const edge = side === 'left' ? -20 : 220;
+
+  return (
+    `${svg.slice(0, start)}<defs><clipPath id="half">` +
+    `<polygon points="${edge},0 ${CRACK} ${edge},250"/></clipPath></defs>` +
+    `<g clip-path="url(#half)">${svg.slice(start, end)}</g>${svg.slice(end)}`
+  );
+}

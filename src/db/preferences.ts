@@ -34,6 +34,7 @@ import { PREFERENCE_ID, preference, type PreferenceRow } from './schema';
 export const DEFAULT_PREFERENCES: Omit<PreferenceRow, 'id'> = {
   restSeconds: 90,
   vibrate: true,
+  badgeSound: true,
   autoRest: true,
   silhouette: 'male',
   theme: 'system',
@@ -48,6 +49,7 @@ export function getPreferences(): Omit<PreferenceRow, 'id'> {
     ? {
         restSeconds: row.restSeconds,
         vibrate: row.vibrate,
+        badgeSound: row.badgeSound,
         autoRest: row.autoRest,
         silhouette: row.silhouette,
         theme: row.theme,

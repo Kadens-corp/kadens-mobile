@@ -1,4 +1,4 @@
-import { fontFor, prepareBadgeSvg } from '../badgeSvg';
+import { fontFor, prepareBadgeSvg, SEAM_POINTS, splitSeam } from '../badgeSvg';
 
 describe('prepareBadgeSvg', () => {
   it('translates the CSS of a text into attributes react-native-svg understands', () => {
@@ -94,5 +94,19 @@ describe('fontFor', () => {
   it('picks the closest loaded weight', () => {
     expect(fontFor('var(--font-mono)', 700)).toBe('ibm-plex-mono-600');
     expect(fontFor('var(--font-display)', 400)).toBe('barlow-condensed-500');
+  });
+});
+
+describe('splitSeam', () => {
+  const seam = `<polygon points="${SEAM_POINTS}" fill="none" stroke="#F3EBDD" stroke-width="2.5" stroke-dasharray="5 4"></polygon>`;
+
+  it('sort la couture du dessin et garde sa couleur', () => {
+    const split = splitSeam(`<svg><circle r="2"/>${seam}<rect/></svg>`);
+
+    expect(split).toEqual({ svg: '<svg><circle r="2"/><rect/></svg>', color: '#F3EBDD' });
+  });
+
+  it('ne touche pas à un dessin sans couture', () => {
+    expect(splitSeam('<svg><polygon points="1,1 2,2" stroke="#fff"/></svg>')).toBeNull();
   });
 });

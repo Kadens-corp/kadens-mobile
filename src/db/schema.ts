@@ -576,6 +576,8 @@ export const preference = sqliteTable(
     restSeconds: integer('rest_seconds').notNull().default(90),
     /** La vibration de fin de repos. Désactivable, comme le ticket le demande. */
     vibrate: integer('vibrate', { mode: 'boolean' }).notNull().default(true),
+    /** Le son de l'écran de déblocage d'un badge (#145). */
+    badgeSound: integer('badge_sound', { mode: 'boolean' }).notNull().default(true),
     /**
      * Le repos part-il tout seul quand une série est cochée ?
      *

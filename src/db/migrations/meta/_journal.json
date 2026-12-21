@@ -127,6 +127,13 @@
       "when": 1797809027481,
       "tag": "0017_badges",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797892843990,
+      "tag": "0018_badge_sound",
+      "breakpoints": true
     }
   ]
 }

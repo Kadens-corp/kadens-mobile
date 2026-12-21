@@ -270,6 +270,14 @@ export interface BadgeUnlock {
   secret: boolean;
   awardedAt: string;
   svg: string | null;
+  /**
+   * Ce qui se voit avant le badge : la médaille du niveau d'avant, qui se
+   * retourne, ou le cachet d'un secret, qui se fend. Absent d'un serveur plus
+   * ancien, ou d'un badge rangé en file avant cette version.
+   */
+  before?: { kind: 'upgrade' | 'seal'; svg: string } | null;
+  /** Titres seulement : la valeur battue, à rayer. */
+  beaten?: string | null;
   next: { level: number; label: string | null; progress: number | null } | null;
 }
 
