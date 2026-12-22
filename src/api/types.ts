@@ -23,6 +23,7 @@ import type {
   PerformanceBest,
   PerformanceRepMax,
   PerformanceSession,
+  KondencInvite,
   PlanRef,
   BadgeCard,
   BadgeFamily,
@@ -292,6 +293,11 @@ export interface BootstrapPayload {
    * encore à jour ne l'envoie pas, et le pull ne touche alors à rien.
    */
   messages?: CustomMessagePayload[];
+  /**
+   * L'annonce du KondenC (#142) ; `null` : plus rien à annoncer. Facultative comme
+   * `messages` : absente, le pull ne touche à rien.
+   */
+  kondenc?: KondencInvite | null;
   /** Vide sans `since` : un jeu complet remplace tout, il n'y a rien à défalquer. */
   deleted: {
     exercises: number[];

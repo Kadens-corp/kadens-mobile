@@ -38,6 +38,7 @@ export { FeelingSelector, type FeelingSelectorProps } from './FeelingSelector';
 export { Figure, isFeelingLevel, type FeelingLevel, type FigureProps } from './Figure';
 export { FilterChip, type FilterChipProps } from './FilterChip';
 export { Icon, type IconName, type IconProps } from './Icon';
+export { KondencBanner, type KondencBannerProps } from './KondencBanner';
 export { useKeyboardOverlap, type KeyboardOverlap } from './keyboard';
 export { formatNumber, NumberStepper, type NumberStepperProps } from './NumberStepper';
 export { Header, type HeaderProps } from './Header';

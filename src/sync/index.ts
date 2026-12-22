@@ -42,6 +42,8 @@ export type { SyncOutcome, SyncPhase, SyncStatus, SyncTrigger } from './engine';
 export { useMutationQueue, useOfflineNotice, useSyncState } from './hooks';
 export type { OfflineNotice, QueuedMutation } from './hooks';
 
+export { useKondencInvite } from './kondenc';
+
 export { resyncAll } from './reset';
 export type { ResetOutcome, ResetRefusal } from './reset';
 

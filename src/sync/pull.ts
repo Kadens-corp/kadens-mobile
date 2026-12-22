@@ -117,6 +117,7 @@ export function applyBootstrap(payload: BootstrapPayload): PullReport {
       // encore à jour répond sans, et l'effacer ferait retomber les thèmes
       // Kadens sur le défaut à chaque pull.
       ...(payload.activityColors === undefined ? {} : { activityColors: payload.activityColors }),
+      ...(payload.kondenc === undefined ? {} : { kondenc: payload.kondenc }),
       windowFrom: payload.window.from,
       windowTo: payload.window.to,
       lastPulledAt: nowIso(),

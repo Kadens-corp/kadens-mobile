@@ -17,6 +17,7 @@ import type {
   BodySilhouette,
   ActivityColors,
   ExerciseLanguage,
+  KondencInvite,
   MutationPayload,
   MutationType,
   PerformanceBest,
@@ -513,6 +514,9 @@ export const syncState = sqliteTable(
      * l'envoie pas : les thèmes Kadens se peignent alors avec le défaut.
      */
     activityColors: text('activity_colors', { mode: 'json' }).$type<ActivityColors>(),
+
+    /** L'annonce du KondenC (#142). Nulle : rien à annoncer, ou serveur plus ancien. */
+    kondenc: text('kondenc', { mode: 'json' }).$type<KondencInvite>(),
 
     // --- Ce que le serveur attend comme version d'app (KL-43) ---------------
     //

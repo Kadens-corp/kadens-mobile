@@ -87,6 +87,7 @@ export type {
 
 export type {
   ActivityColors,
+  KondencInvite,
   BadgeCard,
   BadgeFamily,
   BadgeShelf,

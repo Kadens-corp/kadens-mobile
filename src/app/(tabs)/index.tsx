@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
+  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -22,6 +23,7 @@ import {
   Field,
   Header,
   Icon,
+  KondencBanner,
   MessageSheet,
   prefetchMessageMedia,
   Sheet,
@@ -51,6 +53,7 @@ import {
   type DayWorkout,
   type StripDay,
 } from '@/session';
+import { useKondencInvite, useOfflineNotice } from '@/sync';
 import {
   layout,
   space,
@@ -95,6 +98,8 @@ import {
 export default function TodayScreen() {
   const styles = useStyles(sheets);
   const today = useToday();
+  const kondenc = useKondencInvite(today);
+  const { offline } = useOfflineNotice();
   // La sélection est un **écart**, pas une date. C'est ce qui la garde juste
   // quand minuit passe pendant que l'app dort : `today` bouge (`useToday`), le
   // jour affiché suit, et la sélection ne peut jamais sortir de la bande. Une
@@ -202,6 +207,12 @@ export default function TodayScreen() {
             offset={dayOffset(runningElsewhere.date, today)}
             onResume={() => open(runningElsewhere.uuid)}
           />
+        ) : null}
+
+        {/* Jamais pendant une séance, d'où qu'elle vienne, ni hors réseau : le
+            récap se lit sur le site, un lien qui ne s'ouvre pas est du bruit. */}
+        {kondenc && !running && !offline ? (
+          <KondencBanner invite={kondenc} onPress={() => void Linking.openURL(kondenc.url)} />
         ) : null}
 
         {workouts.length > 0 ? (

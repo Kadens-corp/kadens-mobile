@@ -40,6 +40,13 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 - **Quatre mises en scène de plus** : la médaille du niveau d'avant se retourne
   dans le nouveau métal, le cachet d'un secret se fend, la couture d'un écusson
   en fait le tour, et la valeur qu'un titre vient de battre se raye.
+- **Le KondenC, en bêta** (#142). Ton année de sport en quelques cartes : séances,
+  tonnage, records, profil. Il se lit sur le site, du 15 décembre au 31 janvier ;
+  l'app l'annonce en haut d'« Aujourd'hui » et l'ouvre d'un appui. L'annonce
+  s'efface une fois le récap ouvert et revient en janvier, avec les chiffres
+  définitifs. C'est une première version : des cartes, des textes et des calculs
+  peuvent encore changer, et les retours sont bienvenus. Nécessite un serveur
+  avec le KondenC.
 
 ## [1.8.0] - 2026-12-16
 

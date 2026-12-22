@@ -84,6 +84,22 @@ export type PalettePreference = 'classic' | 'kadens';
  */
 export type ActivityColors = Partial<Record<ActivityType, string>>;
 
+/**
+ * L'annonce du KondenC, le récap annuel du site (#142), telle que le bootstrap la
+ * descend. Le serveur décide de qui la voit ; le téléphone ne tranche que `until`,
+ * parce qu'il peut rester des semaines sans le joindre.
+ */
+export interface KondencInvite {
+  year: number;
+  /** L'année n'est pas finie : ses chiffres bougent encore. */
+  ongoing: boolean;
+  beta: boolean;
+  /** Dernier jour d'ouverture, **inclus**, en date de calendrier. */
+  until: string;
+  /** Absolue, à ouvrir telle quelle. */
+  url: string;
+}
+
 export type TargetArea =
   | 'chest'
   | 'back'
