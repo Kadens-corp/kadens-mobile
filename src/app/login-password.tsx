@@ -11,8 +11,7 @@ import { space, text, themed, useStyles } from '@/theme';
  * Le repli mot de passe (KL-26).
  *
  * Dernier recours après « Scanner le QR » et « Saisir le code » sur l'écran de
- * connexion : nécessaire aux tests fonctionnels de l'API (§0.6 point 5 de
- * `docs/feature-live-tracking.md`), mais ce n'est plus le chemin par défaut. Le
+ * connexion : nécessaire aux tests fonctionnels de l'API, mais ce n'est plus le chemin par défaut. Le
  * contenu reprend tel quel la version KL-25 du champ, déplacée de `login.tsx`.
  */
 export default function LoginPasswordScreen() {

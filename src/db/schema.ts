@@ -35,8 +35,8 @@ import type {
 /**
  * Le schéma de la base locale (KL-24).
  *
- * C'est le miroir de `docs/feature-live-tracking.md §2.2` et de la charge utile
- * de `GET /api/bootstrap` : ce que l'app fait hors réseau, elle le fait sur ce
+ * C'est le miroir de la charge utile de `GET /api/bootstrap` (contrat :
+ * `kadens/docs/api-mobile.md`) : ce que l'app fait hors réseau, elle le fait sur ce
  * qu'elle a descendu ici.
  *
  * ## Les trois partis pris qui expliquent la forme

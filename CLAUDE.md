@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Kadens Mobile: a live workout-tracking Android app for [Kadens](https://kadens.antoninpamart.fr). It runs a scheduled
 workout, logs what was actually done set by set, and does this **offline**, syncing later. The Symfony server lives
-in a sibling repo (`kadens`); the full spec, decisions, and tickets are in `kadens/docs/feature-live-tracking.md`,
-and the API contract is in `kadens/docs/api-mobile.md`. Android only — no iOS tickets, no iOS build is verified.
+in a sibling repo (`kadens`); the API contract is in `kadens/docs/api-mobile.md`. Android only — no iOS tickets, no
+iOS build is verified.
 Distributed via a self-hosted F-Droid repo, not the Play Store.
 
 Stack: Expo SDK 57 (React Native 0.86), TypeScript, `expo-router`, Drizzle ORM over `expo-sqlite`.
@@ -364,8 +364,8 @@ colour token that only one of the two declares. The generated file therefore exp
 in JSX come from `useColors()`.
 
 The whole API is built around one constraint: **twice at module load, zero per render**. A `useMemo` rebuilding a
-sheet per render would have put an allocation back on the render path of a 3 400-line screen we had just cleared
-of a per-second re-render. The reasoning, the provider, and why the preference is read synchronously (no flash at
+sheet per render would put an allocation back on the render path of the session screen, which is large and must not
+re-render every second. The reasoning, the provider, and why the preference is read synchronously (no flash at
 mount) are in `src/theme/theme.tsx` — the barrel points there rather than repeating it.
 
 **Four themes, two of them computed.** Settings offers Kadens light/dark and Classic light/dark, plus a
@@ -422,8 +422,7 @@ share a value today, not a meaning, and the web uses `--color-status-missed` on 
 
 ### Ticket references
 
-The `KL-xx` IDs scattered through the comments (`KL-24`, `KL-27`, …) are **historical**: there is no ticket
-tracker any more, and the spec they pointed at (`kadens/docs/feature-live-tracking.md`) is gone. Read them as
-markers of when a decision was made, nothing more — the comment next to them is now the whole rationale, so a
-comment that only cites an ID and explains nothing is a comment to finish, not a reference to look up. New work
-doesn't get a new ID.
+The `KL-xx` IDs scattered through the comments (`KL-24`, `KL-27`, …) are **historical**: their tracker and the spec
+they pointed at are gone. Read them as markers of when a decision was made, nothing more — the comment next to them
+is now the whole rationale, so a comment that only cites an ID and explains nothing is a comment to finish, not a
+reference to look up. New work doesn't get a new `KL-xx` ID.

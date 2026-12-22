@@ -4,9 +4,8 @@ App Android de **suivi de séance en direct** pour [Kadens](https://kadens.anton
 Elle déroule une séance programmée, en logue le réalisé série par série, et le
 fait **hors réseau** avec synchronisation différée.
 
-Le serveur (Symfony) vit dans le dépôt `kadens`. Le cadrage complet, les
-décisions et les tickets sont dans `kadens/docs/feature-live-tracking.md` ; le
-contrat de l'API dans `kadens/docs/api-mobile.md`.
+Le serveur (Symfony) vit dans le dépôt `kadens`. Le contrat de l'API
+est dans `kadens/docs/api-mobile.md`.
 
 - Expo SDK 57 (React Native 0.86), TypeScript, `expo-router`
 - Android uniquement : aucun ticket ne cible iOS, aucun build iOS n'est vérifié

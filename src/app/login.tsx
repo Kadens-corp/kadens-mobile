@@ -9,8 +9,7 @@ import { space, text, themed, useStyles } from '@/theme';
 /**
  * L'écran d'accueil de connexion (KL-26).
  *
- * Trois chemins, dans l'ordre où `docs/feature-live-tracking.md` §0.6 les
- * hiérarchise : « Scanner le QR » en action **primaire** (le geste attendu,
+ * Trois chemins, par ordre de priorité : « Scanner le QR » en action **primaire** (le geste attendu,
  * répété tous les 90 jours), « Saisir le code » en repli quand la caméra
  * refuse, « Email et mot de passe » en dernier recours — nécessaire aux tests
  * fonctionnels de l'API, jamais mis en avant. Les deux premiers mènent
