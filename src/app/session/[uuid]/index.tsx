@@ -92,6 +92,7 @@ import {
   uncheckSet,
   updateSet,
   useExerciseLibrary,
+  useGarminLink,
   useKeepScreenAwake,
   usePreferences,
   useRestActive,
@@ -544,6 +545,30 @@ export default function SessionScreen() {
       }
     },
     [uuid, consumeDraft, dropOverride],
+  );
+
+  // Les reps réglées sur la montre : la même correction posée d'avance que la
+  // feuille du téléphone, donc rien en base avant la coche.
+  const onWatchAdjust = useCallback(
+    ({ exercise, line }: SessionTarget) => {
+      if (line !== null) {
+        onOverride(lineKey(exercise, line), line.override);
+      }
+    },
+    [onOverride],
+  );
+
+  // La montre Garmin, si elle est là : elle affiche la cible de la barre basse
+  // et la valide par le même `onValidate` (`@/session`, `watch.ts`). La cible
+  // brute, pas celle du rangement : ranger le déroulé ne change pas la série
+  // qu'on est en train de faire.
+  useGarminLink(
+    running,
+    { title: workout?.title ?? null, sets: program.done },
+    upNext,
+    upNext ? watchValues(upNext) : null,
+    onValidate,
+    onWatchAdjust,
   );
 
   // Annuler la séance : elle n'a pas eu lieu. **Confirmé**, parce que c'est le
@@ -1472,6 +1497,9 @@ function RestStrip({ activity }: { activity: ActivityType | null }) {
   );
 }
 
+/** Ce que la barre annonce d'une série dont ni les reps ni la durée ne sont connues. */
+const UNKNOWN_EFFORT = 'série';
+
 /** Les valeurs à faire, telles que la barre basse les annonce. */
 function targetValues(target: SessionTarget): string {
   if (target.line === null) {
@@ -1481,9 +1509,19 @@ function targetValues(target: SessionTarget): string {
   // Ce que la série **va** consigner, correction posée d'avance comprise : la
   // barre ne peut pas annoncer 80 kg pour en écrire 82,5.
   const values = lineValues(target.line);
-  const effort = setEffort(values?.reps ?? null, values?.durationSeconds ?? null) ?? 'série';
+  const effort = setEffort(values?.reps ?? null, values?.durationSeconds ?? null) ?? UNKNOWN_EFFORT;
 
   return values?.weightKg != null ? `${effort} × ${weight(values.weightKg)}` : effort;
+}
+
+/**
+ * Les mêmes valeurs pour la montre, ou `null` quand elles ne disent rien : elle
+ * affiche déjà « Série 1 » au-dessus, « série » en gros dessous n'apprend rien.
+ */
+function watchValues(target: SessionTarget): string | null {
+  const values = targetValues(target);
+
+  return values === UNKNOWN_EFFORT ? null : values;
 }
 
 /** Ce que TalkBack annonce du bouton de validation : quoi, sur quoi, à combien. */

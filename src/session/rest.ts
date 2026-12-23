@@ -205,6 +205,21 @@ function isResting(): boolean {
 }
 
 /**
+ * L'échéance du repos, sans le décompte. `null` quand il n'y en a pas.
+ *
+ * Pour qui doit réagir aux **changements** du repos (départ, ajustement, arrêt)
+ * et non à chaque seconde : la montre reçoit une durée et décompte seule. Même
+ * raison que `useRestActive`, l'instantané ne bouge qu'aux transitions.
+ */
+export function useRestEndsAt(): number | null {
+  return useSyncExternalStore(subscribe, restEndsAt, restEndsAt);
+}
+
+function restEndsAt(): number | null {
+  return state?.endsAt ?? null;
+}
+
+/**
  * Démarre le repos qui suit une série de cet exercice.
  *
  * **La ligne prescrite l'emporte sur le réglage.** `restSeconds` vient du

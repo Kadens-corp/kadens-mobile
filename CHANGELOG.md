@@ -11,6 +11,23 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Ajouté
+
+- **La montre Garmin valide les séries.** Avec l'appli Kadens sur une Vivoactive 5
+  ou une Forerunner 165, la montre affiche la série en cours pendant une séance
+  ouverte sur le téléphone, et son bouton haut la coche comme le bouton de la
+  barre basse. Un appui en double ne coche jamais la série d'après. Nécessite
+  l'appli Garmin Connect ; sans montre, rien ne change.
+- **Le repos sur la montre** : le décompte, un anneau qui se vide et la série qui
+  vient, puis une vibration à la fin. Il suit les « + 15 s », « - 15 s » et
+  « Passer » du téléphone.
+- **Corriger les reps depuis la montre** : une page avec « - » et « + » règle la
+  série à venir avant de la valider, et le téléphone affiche la nouvelle valeur.
+- **Une page cardio** : fréquence cardiaque, zone, moyenne et calories.
+- **La séance enregistrée comme activité Garmin**, au nom de la séance : durée,
+  fréquence cardiaque et un tour par série. Elle remplace l'activité
+  « Musculation » de la montre et part sur Strava si Garmin Connect y est lié.
+
 ## [1.9.0] - 2026-12-23
 
 ### Ajouté

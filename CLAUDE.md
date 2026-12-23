@@ -69,11 +69,13 @@ required default export" — nothing wrong in the code, just run `npm run androi
 <module>`, always rebuild.
 
 Native **code** the app writes itself lives in `modules/` (local Expo modules, autolinked from there — no entry in
-`package.json` or `app.json`). There is one: `modules/rest-countdown`, a Kotlin module that posts the rest countdown
+`package.json` or `app.json`). There are two. `modules/rest-countdown` is a Kotlin module that posts the rest countdown
 as an ongoing notification with a system-driven `Chronometer`, because `expo-notifications` can only post a frozen
 text and the JS loop doesn't run in the background. Its JS face is `src/session/countdown.ts`, loaded with
 `requireOptionalNativeModule`: absent under Jest, on web, or in a dev client built before it, the rest timer just
-runs without it. Editing anything under `modules/` needs a rebuild, like adding a native dependency.
+runs without it. `modules/garmin-link` is the link to the Garmin watch app (`kadens-watch`), relayed by Garmin
+Connect: the phone stays the authority, the watch only asks (`src/session/watch.ts`, spec in
+`docs/feature-garmin-link.md`). Check it on a **release** APK: R8 once broke it there and only there. Editing anything under `modules/` needs a rebuild, like adding a native dependency.
 
 ## Architecture
 

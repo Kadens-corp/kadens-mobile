@@ -4,7 +4,12 @@ Cadrage du lien entre une montre Garmin (Vivoactive 5) et Kadens Mobile : un
 appui sur le bouton de la montre valide la série en cours, exactement comme le
 bouton principal du `SessionDock`.
 
-Statut : **cadrage**, rien n'est codé.
+Statut : **en cours**. Jalons 1 à 3 (module natif, appli montre minimale dans
+`kadens-watch/`, branchement sur l'écran de séance) validés le 23 décembre 2026
+sur une vraie Vivoactive 5, avec un APK release : cible affichée, série cochée
+depuis la montre, appui en double refusé, reprise après relance de l'appli
+montre, repos (jalon 4), activité Garmin (jalon 5), pages et correction des reps.
+La Forerunner 165 compile, mais n'a pas encore été essayée en vrai.
 
 ---
 
@@ -52,17 +57,18 @@ journal.
   ```json
   {
     "t": "target",
-    "key": "e412#3",
+    "key": "e412/p3",
     "name": "Développé couché",
-    "set": "3/4",
-    "reps": 8,
-    "kg": 82.5,
-    "rest": 120
+    "set": "A1 · Série 3",
+    "detail": "8 reps × 82,5 kg",
+    "reps": 8
   }
   ```
 
-  `key` identifie la ligne (clé de flux de l'exercice + rang de la ligne). Sans
-  cible (tout est coché), il envoie `{ "t": "done" }`.
+  `key` identifie la ligne (`lineKey`), ou l'exercice pour un cardio qui se
+  coche entier. Les textes partent **formatés**, comme le dock les écrit : la
+  montre ne connaît ni les unités ni la virgule décimale. Sans cible (tout est
+  coché), il envoie `{ "t": "done" }`.
 
 - Il renvoie la cible **à chaque changement** : série cochée, ligne corrigée,
   réorganisation (KL-52), exercice ajouté. Et à la demande de la montre (`hello`).
@@ -71,18 +77,41 @@ journal.
   `checkSet()` (écriture + mutation en file dans la même transaction), puis
   `consumeDraft`, `dropOverride` et `startRestAfterSet`. Aucune logique métier
   dans le module natif ni dans la montre.
-- Il pousse le repos : `{ "t": "rest", "endsAt": 1764680000000 }`, pour que la
-  montre affiche le décompte et vibre à la fin.
+- Il pousse le repos : `{ "t": "rest", "left": 90000, "total": 90000 }`, en
+  millisecondes, pour que la montre affiche le décompte et vibre à la fin. Une
+  **durée restante**, pas une échéance : les deux horloges n'ont pas à
+  s'accorder, et un instant epoch en millisecondes déborde l'entier 32 bits de
+  Monkey C. Envoyé aux seules transitions (départ, ajustement, arrêt) et au
+  `hello` ; `left` à 0 veut dire « plus de repos » et n'entraîne aucune
+  vibration.
 
 ### 2.2 La montre (télécommande)
 
 - Affiche la cible reçue : nom, série, reps × charge.
-- Bouton haut (`onSelect`) : envoie `{ "t": "validate", "key": "e412#3",
+- Trois pages, au glissement vertical (HAUT et BAS sur la Forerunner) : la série
+  ou le repos, les reps, le cœur (fréquence, zone du profil, moyenne, calories).
+- Page des reps : « - » et « + » au doigt corrigent la série **à venir**. La
+  montre envoie `{ "t": "reps", "key": "e412/p3", "reps": 7 }`, une valeur absolue
+  pour qu'un message perdu ou doublé ne décale rien ; le téléphone en fait une
+  correction posée d'avance (`withPlannedOverrides`), donc rien en base avant la
+  coche. `validate` porte aussi `reps` tant que le téléphone ne l'a pas repris.
+  `reps` vaut `null` dans la cible quand la série ne se compte pas en reps : la
+  page se saute.
+- Bouton haut (`KEY_ENTER`) : envoie `{ "t": "validate", "key": "e412/p3",
 "seq": 17 }`.
-- Affiche le repos, vibre à l'échéance.
-- Enregistre en parallèle une activité Garmin (`ActivityRecording.createSession`,
-  `SPORT_TRAINING` / `SUB_SPORT_STRENGTH_TRAINING`) avec un `addLap()` par série
-  validée, pour la fréquence cardiaque et la remontée dans Garmin Connect. Cette
+- Affiche le repos (décompte, anneau, série suivante), vibre à l'échéance et
+  allume l'écran. Le bouton haut valide aussi pendant le repos, comme la barre
+  basse du téléphone.
+- Enregistre une activité Garmin (`ActivityRecording.createSession`,
+  `SPORT_TRAINING` / `SUB_SPORT_STRENGTH_TRAINING`), à la place de l'activité
+  « Musculation » de la montre : durée, fréquence cardiaque, et un `addLap()` par
+  série cochée. Elle démarre seule au premier
+  `{ "t": "session", "title": "Haut du corps", "sets": 4 }` du téléphone (titre
+  coupé à 15 caractères, la limite conseillée par Garmin ; `sets` compte les
+  séries cochées, d'où qu'elles l'aient été). Le bouton bas ouvre « Reprendre,
+  Enregistrer, Supprimer ». Appli fermée autrement : l'activité est enregistrée.
+  Garmin Connect la passe à Strava si les comptes sont liés. Limite : une appli
+  Connect IQ ne peut pas écrire les séries et répétitions natives de Garmin. Cette
   activité ne revient **pas** dans Kadens par ce lien (l'import cardio passe par
   Intervals.icu, `kadens/docs/feature-activity-import.md`).
 
@@ -95,7 +124,9 @@ journal.
   à jour. C'est ce qui empêche un double appui, ou un appui parti pendant qu'on
   cochait au doigt, de valider la série d'après.
 - **Idempotence par `seq`.** La montre numérote ses envois. Le téléphone garde le
-  dernier `seq` traité par séance et ignore un renvoi déjà vu.
+  dernier `seq` traité et ignore un renvoi déjà vu. La montre repart de 1 à
+  chaque lancement et commence par `{ "t": "hello" }`, qui remet ce compteur à
+  zéro (et fait renvoyer la cible).
 - **Accusé obligatoire.** Le téléphone répond `{ "t": "ack", "seq": 17 }` suivi de
   la nouvelle cible. Sans accusé sous ~3 s, la montre l'affiche (« non transmis »)
   et ne coche rien d'elle-même. Elle ne tient **aucune file hors ligne** : une
@@ -139,10 +170,17 @@ Un hook dédié (`useGarminLink(upNext, rest, onValidate)`) garde l'écran lisib
 
 À vérifier en le faisant :
 
-- l'emplacement et la licence du Connect IQ Mobile SDK Android (dépôt Maven ou
-  AAR à embarquer) ;
-- les permissions Bluetooth Android 12+ à déclarer, **par plugin `app.json`**
-  (`android/` n'est pas versionné) ;
+- ~~l'emplacement du SDK~~ : Maven Central,
+  `com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar`. Licence : Garmin
+  Connect IQ SDK License Agreement ;
+- ~~les permissions Bluetooth~~ : **aucune**. Le SDK ne fait pas de Bluetooth,
+  il se lie à l'appli Garmin Connect. Le `<queries>` qu'Android 11+ exige pour
+  la voir est déjà dans le manifeste du SDK, fusionné au build : pas de plugin ;
+- ~~le build release~~ : R8 renommait les classes du SDK, Parcelable échangés
+  avec Garmin Connect, et la 1.7.0 quittait à l'ouverture d'une séance. Les
+  règles keep vivent dans `modules/garmin-link/android/consumer-rules.pro`.
+  **Tester sur un APK release** (`assembleRelease`) avant de publier : le
+  debug ne minifie pas et ne verra jamais ce genre de bug ;
 - la réception quand l'app est en arrière-plan. L'écran de séance garde déjà
   l'écran allumé (`useKeepScreenAwake`), mais un message reçu alors que le JS
   est suspendu est perdu : d'où l'accusé obligatoire côté montre.
@@ -163,14 +201,17 @@ Projet séparé (dépôt ou dossier à décider), Monkey C.
 4. Échange avec le téléphone : `Communications.registerForPhoneAppMessages` pour
    recevoir, `Communications.transmit` pour envoyer.
 5. Installation : compiler le `.prg` pour `vivoactive5` et le copier en USB dans
-   `GARMIN/APPS`, ou publier en bêta privée sur le Connect IQ Store.
+   `GARMIN/Apps` (sur Mac, avec OpenMTP : débrancher le téléphone, OpenMTP
+   n'accepte qu'un appareil MTP à la fois), ou publier en bêta privée sur le Connect IQ Store.
 
 Contraintes de la Vivoactive 5 :
 
-- **Deux boutons.** Haut = `onSelect` = valider. Bas = `onBack` : le garder pour
-  quitter, sinon il faut un autre moyen de sortir et d'enregistrer l'activité.
-- **Écran tactile.** Ignorer les taps (`onTap` qui rend `true`) pendant une
-  série : une manche qui frôle l'écran ne doit rien valider.
+- **Deux boutons.** Haut = `KEY_ENTER` = valider. Bas = `KEY_ESC` = quitter, par
+  le menu de fin si une activité s'enregistre.
+- **Écran tactile.** Rien ne se valide au doigt : il tourne les pages et règle les
+  reps, c'est tout. Un tap déclenche `onSelect` et un
+  glissement `onBack` **avant** `onTap` et `onSwipe` : agir dans ces deux-là,
+  c'est accepter le tactile. Ils rendent `false`, et tout passe par `onKey`.
 - **Mémoire réduite.** Messages courts, jamais la liste des exercices.
 
 ---
@@ -196,3 +237,20 @@ Contraintes de la Vivoactive 5 :
 
 Tests Jest possibles sans montre : le contrôle `key` / `seq` et la construction
 de la charge utile sont du JS pur, à sortir dans `@/session`.
+
+---
+
+## 8. Développer sans montre : le simulateur
+
+Le SDK Android sait parler au simulateur Connect IQ du Mac (mode `TETHERED`)
+au lieu de la vraie montre.
+
+1. Lancer l'appli montre dans le simulateur (VS Code, F5, `vivoactive5`).
+2. `adb forward tcp:7381 tcp:7381` (téléphone ou émulateur Android branché).
+3. `EXPO_PUBLIC_GARMIN_SIMULATOR=1` dans `.env`, puis `npm run android`
+   (recompilation : le module natif est nouveau).
+4. Ouvrir une séance commencée sur le téléphone, puis dans le simulateur
+   `Connection > Start` si la connexion adb n'est pas déjà établie.
+
+Le mode simulateur est réputé capricieux sur les forums Garmin (« ADB
+Disconnected », ordre de démarrage). Il ne remplace pas l'essai sur la montre.
