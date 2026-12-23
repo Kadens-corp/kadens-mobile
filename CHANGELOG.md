@@ -11,13 +11,17 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+## [1.10.0] - 2026-12-23
+
 ### Ajouté
 
 - **La montre Garmin valide les séries.** Avec l'appli Kadens sur une Vivoactive 5
   ou une Forerunner 165, la montre affiche la série en cours pendant une séance
   ouverte sur le téléphone, et son bouton haut la coche comme le bouton de la
   barre basse. Un appui en double ne coche jamais la série d'après. Nécessite
-  l'appli Garmin Connect ; sans montre, rien ne change.
+  l'appli Garmin Connect et l'appli montre, à installer à part depuis
+  [kadens-watch](https://github.com/Kadens-corp/kadens-watch/releases) ; sans
+  montre, rien ne change.
 - **Le repos sur la montre** : le décompte, un anneau qui se vide et la série qui
   vient, puis une vibration à la fin. Il suit les « + 15 s », « - 15 s » et
   « Passer » du téléphone.
@@ -442,7 +446,8 @@ Première version publiée.
 - Bandeau de mise à jour signalant une version plus récente.
 - Chaîne de build : APK de release signé, publié en GitHub Release sur tag.
 
-[Non publié]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.9.0...HEAD
+[Non publié]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/Kadens-corp/kadens-mobile/compare/v1.7.0...v1.7.1
