@@ -109,6 +109,16 @@ export const exercise = sqliteTable('exercise', {
     .$type<TargetArea[]>()
     .notNull()
     .default(sql`'[]'`),
+  /**
+   * Ceux de `targetAreas` que l'exercice travaille en priorité ; les autres sont
+   * secondaires et valent une demi-série (`session/areas.ts`, #151). `[]` tant
+   * qu'un serveur assez récent n'a rien envoyé : tous comptent alors comme
+   * principaux, la règle du serveur pour un rôle jamais précisé.
+   */
+  primaryAreas: text('primary_areas', { mode: 'json' })
+    .$type<TargetArea[]>()
+    .notNull()
+    .default(sql`'[]'`),
   mediaUrl: text('media_url'),
   /**
    * Les images qui montrent le mouvement, dans l'ordre où elles se jouent

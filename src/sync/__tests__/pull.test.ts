@@ -8,6 +8,8 @@
  * être perdue », et c'est ce qui rend l'ordre push-avant-pull non négociable.
  */
 
+import { sql } from 'drizzle-orm';
+
 import {
   db,
   exercise,
@@ -19,6 +21,7 @@ import {
   prescribedSnapshot,
   scheduledWorkout,
 } from '@/db';
+import migrations from '@/db/migrations/migrations';
 import { beginWorkout, closeWorkout } from '@/session';
 import {
   bootstrapPayload,
@@ -59,6 +62,42 @@ describe('la bibliothèque', () => {
       [101, 'Exercice 101'],
       [102, 'Rowing renommé'],
     ]);
+  });
+
+  it('range les muscles principaux, et rend [] à un serveur qui ne les envoie pas', () => {
+    seedBootstrap({
+      exercises: [
+        exercisePayload(101, { targetAreas: ['chest', 'triceps'], primaryAreas: ['chest'] }),
+        exercisePayload(102),
+      ],
+    });
+    // Une mise à jour d'un exercice déjà là réécrit aussi ses principaux.
+    applyBootstrap(
+      bootstrapPayload({
+        exercises: [
+          exercisePayload(101, { targetAreas: ['chest', 'triceps'], primaryAreas: ['triceps'] }),
+        ],
+      }),
+    );
+
+    const rows = db.select().from(exercise).orderBy(exercise.id).all();
+
+    expect(rows.map((row) => row.primaryAreas)).toEqual([['triceps'], []]);
+  });
+
+  it('redescend entière après la migration qui ajoute les muscles principaux', async () => {
+    seedBootstrap({ exercises: [exercisePayload(101)] });
+    expect((await getSyncState())?.serverTime).not.toBeNull();
+
+    // La seconde instruction de la migration, telle que le téléphone la joue.
+    // Sans elle, `since` resterait posé et les exercices inchangés n'auraient
+    // jamais leurs principaux (#151).
+    const [, forceFullPull] = migrations.migrations.m0021.split('--> statement-breakpoint');
+    db.run(sql.raw(forceFullPull));
+
+    const state = await getSyncState();
+    expect(state?.serverTime).toBeNull();
+    expect(state?.windowFrom).not.toBeNull();
   });
 
   it('garde les deux libellés, et la langue sous laquelle les lire', async () => {

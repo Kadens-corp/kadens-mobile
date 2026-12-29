@@ -3,8 +3,8 @@
  *
  * `buildBodyLoad` est pur, comme le résumé qu'il complète : ce qui se vérifie ici
  * est le **comptage**, pas le dessin. Et le comptage doit être celui de
- * `RegionBreakdown` (Symfony) — une série pour chaque zone de l'exercice, une
- * part calculée sur le total attribué. Une divergence produirait une carte et une
+ * `AreaSets` (Symfony) — une série pour un muscle principal, une demie pour un
+ * secondaire (#151), une part calculée sur le total attribué. Une divergence produirait une carte et une
  * barre empilée web qui racontent deux séances différentes.
  *
  * Le périmètre est celui de `summary.ts` : échauffement dehors, exercice sauté
@@ -48,8 +48,17 @@ function setRow(overrides: Partial<LoggedSetRow> = {}): LoggedSetRow {
   };
 }
 
-function book(entries: Record<number, TargetArea[]>): ExerciseAreaBook {
-  return new Map(Object.entries(entries).map(([id, areas]) => [Number(id), areas]));
+/** Les zones de chaque exercice, et ses principales quand l'essai en dépend. */
+function book(
+  entries: Record<number, TargetArea[]>,
+  primary: Record<number, TargetArea[]> = {},
+): ExerciseAreaBook {
+  return new Map(
+    Object.entries(entries).map(([id, targetAreas]) => [
+      Number(id),
+      { targetAreas, primaryAreas: primary[Number(id)] ?? [] },
+    ]),
+  );
 }
 
 /** Une séance d'un exercice (101) de quatre séries prescrites, garnie du réalisé donné. */
@@ -65,7 +74,21 @@ beforeEach(() => {
 });
 
 describe('la ventilation par zone', () => {
-  it('attribue chaque série à CHAQUE zone de l’exercice', () => {
+  it('donne la série au principal, une demie à chaque secondaire', () => {
+    const load = loadOf(
+      [setRow(), setRow(), setRow()],
+      book({ 101: ['triceps', 'chest', 'shoulders'] }, { 101: ['chest'] }),
+    );
+
+    expect(load.areas.map((area) => [area.area, area.sets, area.percent, area.level])).toEqual([
+      ['chest', 3, 50, 3],
+      ['triceps', 1.5, 25, 2],
+      ['shoulders', 1.5, 25, 2],
+    ]);
+    expect(load.attributed).toBe(6);
+  });
+
+  it('tient toutes les zones pour principales quand aucun rôle n’est connu', () => {
     const load = loadOf([setRow(), setRow()], book({ 101: ['chest', 'triceps', 'shoulders'] }));
 
     expect(load.areas.map((area) => [area.area, area.sets])).toEqual([

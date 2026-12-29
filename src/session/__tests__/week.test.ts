@@ -56,8 +56,8 @@ function set(type: SetType, reps: number | null): LoggedSetPayload {
 }
 
 const AREAS: ExerciseAreaBook = new Map([
-  [101, ['chest', 'triceps']],
-  [102, ['quadriceps']],
+  [101, { targetAreas: ['chest', 'triceps'], primaryAreas: ['chest'] }],
+  [102, { targetAreas: ['quadriceps'], primaryAreas: ['quadriceps'] }],
 ]);
 
 beforeEach(() => {
@@ -130,10 +130,10 @@ describe('les sept derniers jours', () => {
     expect(load.areas.map(({ area, sets }) => [area, sets])).toEqual([
       ['quadriceps', 3],
       ['chest', 2],
-      ['triceps', 2],
+      ['triceps', 1],
     ]);
     // Le palier est relatif au plus chargé de la semaine, comme à la clôture.
-    expect(load.areas.map(({ level }) => level)).toEqual([3, 2, 2]);
+    expect(load.areas.map(({ level }) => level)).toEqual([3, 2, 1]);
     expect(load.unmapped).toBe(0);
   });
 
@@ -147,7 +147,7 @@ describe('les sept derniers jours', () => {
     // le dessin la montre déjà, le compte de séances attend la clôture.
     expect(glance().load.areas.map(({ area, sets }) => [area, sets])).toEqual([
       ['chest', 1],
-      ['triceps', 1],
+      ['triceps', 0.5],
     ]);
     expect(glance().sessions).toBe(0);
 
@@ -172,7 +172,10 @@ describe('les sept derniers jours', () => {
     });
 
     const { from, to } = weekBounds(today());
-    const load = buildWeekLoad(weekSetsQuery(from, to).all(), new Map([[103, []]]));
+    const load = buildWeekLoad(
+      weekSetsQuery(from, to).all(),
+      new Map([[103, { targetAreas: [], primaryAreas: [] }]]),
+    );
 
     expect(load.areas).toEqual([]);
     expect(load.unmapped).toBe(3);

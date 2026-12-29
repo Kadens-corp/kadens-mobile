@@ -25,7 +25,7 @@
  *
  * Mêmes règles que la carte de clôture (`areas.ts`), dont le cœur est partagé
  * (`tallyBodyLoad`) : échauffement, exercice sauté et série sans valeur dehors ;
- * une série compte pour chaque zone de l'exercice. Le statut de la séance n'est
+ * une série vaut 1 pour un muscle principal, 0,5 pour un secondaire. Le statut de la séance n'est
  * pas lu, comme côté serveur (`LoggedSetRepository::workingSetWindow`) : une
  * série consignée est un fait, que la séance soit close ou pas encore.
  */

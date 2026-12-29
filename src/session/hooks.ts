@@ -351,7 +351,7 @@ export function useExerciseAreas(program: SessionProgram): ExerciseAreaBook {
   const key = ids.join(',');
   const { data } = useLiveQuery(exerciseAreasQuery(ids), [key]);
 
-  return useMemo(() => new Map(data.map((row) => [row.id, row.targetAreas])), [data]);
+  return useMemo(() => new Map(data.map((row) => [row.id, row])), [data]);
 }
 
 /**
@@ -378,10 +378,7 @@ export function useWeekGlance(today: string): WeekGlance {
   );
   const key = ids.join(',');
   const { data: areaRows } = useLiveQuery(exerciseAreasQuery(ids), [key]);
-  const areas = useMemo(
-    () => new Map(areaRows.map((row) => [row.id, row.targetAreas])),
-    [areaRows],
-  );
+  const areas = useMemo(() => new Map(areaRows.map((row) => [row.id, row])), [areaRows]);
   const load = useMemo(() => buildWeekLoad(rows, areas), [rows, areas]);
 
   return { from, to, sessions: done[0]?.total ?? 0, load };

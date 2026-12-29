@@ -9,12 +9,13 @@
  *
  * ## Le comptage est celui du serveur, et il ne peut pas être autre chose
  *
- * `RegionBreakdown` (Symfony) ventile déjà un volume par zone, et pose deux
- * règles qu'on reprend telles quelles :
+ * `AreaSets` et `BodyLoad` (Symfony) ventilent déjà un volume par zone, et posent
+ * deux règles qu'on reprend telles quelles :
  *
- * 1. **Une série compte pour CHAQUE zone de l'exercice.** Un développé couché
- *    charge les pectoraux, les triceps et les épaules ; le total attribué dépasse
- *    donc le nombre de séries réelles, et c'est voulu.
+ * 1. **Une série vaut 1 pour un muscle principal, 0,5 pour un secondaire**
+ *    (#151). Un développé couché charge les pectoraux, et moitié moins les
+ *    triceps et les épaules ; le total attribué n'est donc pas le nombre de
+ *    séries réelles, et c'est voulu.
  * 2. **Le pourcentage se calcule sur ce total attribué**, jamais sur le nombre de
  *    séries. Sans ça les parts dépasseraient 100 dès le premier exercice
  *    polyarticulaire.
@@ -51,12 +52,22 @@ import { isMeasured } from './summary';
  * requête (`useExerciseAreas`). Un exercice absent de l'annuaire — sorti de la
  * bibliothèque, jamais descendu — ne charge simplement rien.
  */
-export type ExerciseAreaBook = ReadonlyMap<number, readonly TargetArea[]>;
+export type ExerciseAreaBook = ReadonlyMap<number, ExerciseAreas>;
+
+/** Les muscles d'un exercice, tels que la bibliothèque locale les range. */
+export interface ExerciseAreas {
+  targetAreas: readonly TargetArea[];
+  /** Les principaux. Vide = rôles jamais précisés : tous le sont. */
+  primaryAreas: readonly TargetArea[];
+}
+
+/** Ce que vaut une série pour un muscle secondaire ; elle vaut 1 pour un principal. */
+export const SECONDARY_SHARE = 0.5;
 
 /** Une zone travaillée, et ce qu'elle pèse dans la séance. */
 export interface AreaLoad {
   area: TargetArea;
-  /** Séries de travail mesurées attribuées à cette zone. */
+  /** Séries de travail mesurées attribuées à cette zone, demi-séries comprises. */
   sets: number;
   /** Part du volume **attribué**, en pourcents. Cf. règle 2 en tête de fichier. */
   percent: number;
@@ -140,27 +151,29 @@ export function tallyBodyLoad(entries: Iterable<ExerciseSets>, areas: ExerciseAr
       continue;
     }
 
-    const targets = exerciseId === null ? undefined : areas.get(exerciseId);
+    const muscles = exerciseId === null ? undefined : areas.get(exerciseId);
 
-    if (targets === undefined || targets.length === 0) {
+    if (muscles === undefined || muscles.targetAreas.length === 0) {
       unmapped += sets;
 
       continue;
     }
 
-    for (const area of targets) {
+    for (const area of muscles.targetAreas) {
+      const share = sets * weightOf(area, muscles);
+
       // Un exercice « corps entier » qui ne porte QUE cette zone ne peint rien :
       // il doit se lire quelque part, et `fullBody` est cet endroit. Portée à
       // côté d'autres zones, elle compte des deux façons — comme le serveur
       // compte toute zone supplémentaire.
       if (area === 'full_body') {
-        fullBody += sets;
+        fullBody += share;
 
         continue;
       }
 
-      byArea.set(area, (byArea.get(area) ?? 0) + sets);
-      attributed += sets;
+      byArea.set(area, (byArea.get(area) ?? 0) + share);
+      attributed += share;
     }
   }
 
@@ -177,6 +190,17 @@ export function tallyBodyLoad(entries: Iterable<ExerciseSets>, areas: ExerciseAr
   loads.sort((left, right) => right.sets - left.sets);
 
   return { areas: loads, attributed, fullBody, unmapped };
+}
+
+/**
+ * Ce que vaut une série pour ce muscle. Un principal inconnu de `targetAreas` ne
+ * compte pas : s'il n'en reste aucun, tous sont principaux, comme
+ * `Exercise::getPrimaryAreas()` côté serveur.
+ */
+function weightOf(area: TargetArea, { targetAreas, primaryAreas }: ExerciseAreas): number {
+  return primaryAreas.includes(area) || !targetAreas.some((one) => primaryAreas.includes(one))
+    ? 1
+    : SECONDARY_SHARE;
 }
 
 /**

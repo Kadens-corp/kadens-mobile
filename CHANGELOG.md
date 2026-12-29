@@ -11,6 +11,16 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 
 ## [Non publié]
 
+### Modifié
+
+- **Les séries par muscle distinguent principal et secondaire** (#151). Une série
+  compte 1 pour un muscle principal de l'exercice et 0,5 pour un secondaire :
+  quatre séries de développé couché donnent 4 aux pectoraux, 2 aux triceps et 2
+  aux épaules, au lieu de 4 partout. La carte de fin de séance et celle des sept
+  derniers jours changent donc aussi pour les séances déjà faites, comme sur le
+  site. La première synchronisation après la mise à jour redescend toute la
+  bibliothèque.
+
 ## [1.10.0] - 2026-12-23
 
 ### Ajouté

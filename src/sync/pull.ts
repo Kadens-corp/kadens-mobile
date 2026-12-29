@@ -70,11 +70,12 @@ export interface PullReport {
 
 /**
  * Combien de lignes par `INSERT`. SQLite plafonne à 999 paramètres liés par
- * requête ; la table la plus large en compte huit, d'où cent lignes pour rester
- * loin du bord. Insérer 241 exercices un par un dans une transaction serait 241
- * allers-retours dans le pont natif — c'est ce que ce découpage évite.
+ * requête ; la bibliothèque, la plus large, en compte onze par ligne, d'où
+ * quatre-vingts lignes pour rester sous le bord. Insérer 241 exercices un par un
+ * dans une transaction serait 241 allers-retours dans le pont natif : c'est ce
+ * que ce découpage évite.
  */
-const BATCH = 100;
+const BATCH = 80;
 
 /**
  * Applique la réponse du bootstrap. Rend ce qui a bougé, pour l'écran de réglages
@@ -187,6 +188,7 @@ function upsertExercises(tx: Transaction, payload: BootstrapPayload): number {
           description: row.description,
           activity: row.activity,
           targetAreas: row.targetAreas,
+          primaryAreas: row.primaryAreas ?? [],
           mediaUrl: row.mediaUrl,
           images: row.images ?? [],
           global: row.global,
@@ -201,6 +203,7 @@ function upsertExercises(tx: Transaction, payload: BootstrapPayload): number {
           description: sql`excluded.description`,
           activity: sql`excluded.activity`,
           targetAreas: sql`excluded.target_areas`,
+          primaryAreas: sql`excluded.primary_areas`,
           mediaUrl: sql`excluded.media_url`,
           images: sql`excluded.images`,
           global: sql`excluded.is_global`,

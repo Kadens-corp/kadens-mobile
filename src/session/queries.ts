@@ -473,7 +473,11 @@ export function exerciseNamesQuery(exerciseIds: number[]) {
  */
 export function exerciseAreasQuery(exerciseIds: number[]) {
   return db
-    .select({ id: exercise.id, targetAreas: exercise.targetAreas })
+    .select({
+      id: exercise.id,
+      targetAreas: exercise.targetAreas,
+      primaryAreas: exercise.primaryAreas,
+    })
     .from(exercise)
     .where(inArray(exercise.id, exerciseIds.length > 0 ? exerciseIds : [NO_EXERCISE]));
 }

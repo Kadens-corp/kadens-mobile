@@ -71,6 +71,7 @@ const EXERCISES = [
     description: 'Barre au niveau des pectoraux, coudes à 45°, pause à la poitrine.',
     activity: 'gym' as const,
     targetAreas: ['chest', 'triceps', 'shoulders'] as const,
+    primaryAreas: ['chest'] as const,
     global: true,
   },
   {
@@ -80,6 +81,7 @@ const EXERCISES = [
     description: null,
     activity: 'gym' as const,
     targetAreas: ['chest', 'shoulders'] as const,
+    primaryAreas: ['chest'] as const,
     global: true,
   },
   {
@@ -89,6 +91,7 @@ const EXERCISES = [
     description: 'Amplitude complète, bras tendus en bas.',
     activity: 'gym' as const,
     targetAreas: ['back', 'biceps'] as const,
+    primaryAreas: ['back'] as const,
     global: true,
   },
   {
@@ -98,6 +101,7 @@ const EXERCISES = [
     description: null,
     activity: 'gym' as const,
     targetAreas: ['back', 'lower_back', 'biceps'] as const,
+    primaryAreas: ['back'] as const,
     global: true,
   },
   {
@@ -107,6 +111,7 @@ const EXERCISES = [
     description: null,
     activity: 'gym' as const,
     targetAreas: ['quadriceps', 'glutes', 'lower_back'] as const,
+    primaryAreas: ['quadriceps'] as const,
     global: true,
   },
   {
@@ -116,6 +121,7 @@ const EXERCISES = [
     description: null,
     activity: 'gym' as const,
     targetAreas: ['abs', 'obliques'] as const,
+    primaryAreas: ['abs'] as const,
     global: true,
   },
   {
@@ -127,6 +133,7 @@ const EXERCISES = [
     description: 'Ma variante, coudes au corps.',
     activity: 'gym' as const,
     targetAreas: ['triceps', 'chest'] as const,
+    primaryAreas: ['triceps'] as const,
     global: false,
   },
   {
@@ -138,6 +145,7 @@ const EXERCISES = [
     description: null,
     activity: 'running' as const,
     targetAreas: ['full_body'] as const,
+    primaryAreas: ['full_body'] as const,
     global: true,
   },
 ];
@@ -349,6 +357,7 @@ export function seedDemo(): void {
           description: e.description,
           activity: e.activity,
           targetAreas: [...e.targetAreas],
+          primaryAreas: [...e.primaryAreas],
           mediaUrl: null,
           images: [],
           global: e.global,

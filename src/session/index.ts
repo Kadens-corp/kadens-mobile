@@ -115,7 +115,7 @@
  */
 
 export { buildBodyLoad, EMPTY_BODY_LOAD, tallyBodyLoad } from './areas';
-export type { AreaLoad, BodyLoad, ExerciseAreaBook, ExerciseSets } from './areas';
+export type { AreaLoad, BodyLoad, ExerciseAreaBook, ExerciseAreas, ExerciseSets } from './areas';
 export { buildWeekLoad, WEEK_DAYS, weekBounds } from './week';
 export type { WeekGlance, WeekSetRow } from './week';
 

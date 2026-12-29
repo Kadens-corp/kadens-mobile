@@ -128,6 +128,12 @@ export interface ExercisePayload {
   description: string | null;
   activity: ActivityType;
   targetAreas: TargetArea[];
+  /**
+   * Le sous-ensemble de `targetAreas` travaillé en priorité, les autres étant
+   * secondaires (#151). Absent d'un serveur antérieur : lu comme `[]`, donc tous
+   * principaux.
+   */
+  primaryAreas?: TargetArea[];
   mediaUrl: string | null;
   /**
    * Les images du mouvement, dans l'ordre de lecture : URL absolues et signées,

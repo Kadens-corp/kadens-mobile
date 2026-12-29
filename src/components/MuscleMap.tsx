@@ -77,7 +77,7 @@ export function MuscleMap({ load, silhouette, labelOf, height }: MuscleMapProps)
             {labelOf(area.area)}
           </Text>
           <View style={styles.spacer} />
-          <Text style={styles.areaValue}>{area.sets}</Text>
+          <Text style={styles.areaValue}>{setCount(area.sets)}</Text>
           <Text style={styles.areaShare}>{Math.round(area.percent)} %</Text>
         </View>
       ))}
@@ -87,9 +87,14 @@ export function MuscleMap({ load, silhouette, labelOf, height }: MuscleMapProps)
   );
 }
 
-/** « 1 série », « 4 séries ». Le pluriel se pose une fois. */
+/** « 4 », « 2,5 » : un muscle secondaire reçoit des demi-séries (#151). */
+function setCount(count: number): string {
+  return String(count).replace('.', ',');
+}
+
+/** « 1,5 série », « 4 séries ». Le pluriel commence à deux. */
 function sets(count: number): string {
-  return `${count} série${count > 1 ? 's' : ''}`;
+  return `${setCount(count)} série${count >= 2 ? 's' : ''}`;
 }
 
 const sheets = themed((c) => ({
