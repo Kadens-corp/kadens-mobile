@@ -26,6 +26,8 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
 ### Corrigé
 
 - Android ne rogne plus les coins du K sur l'écran de démarrage.
+- En thème sombre, le K de l'écran de démarrage se lit en entier : ses pièces noires
+  passent en blanc.
 
 ## [1.10.0] - 2026-12-23
 

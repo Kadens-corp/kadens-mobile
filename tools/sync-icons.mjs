@@ -43,6 +43,7 @@ const IMAGES = [
   ['pwa/android/adaptive-monochrome.png', 'adaptive-monochrome.png'],
   ['pwa/android/notification.png', 'notification.png'],
   ['pwa/android/splash.png', 'splash.png'],
+  ['pwa/android/splash-dark.png', 'splash-dark.png'],
   // Le rendu web (`npm run web`) n'est vérifié nulle part, mais Expo exige le
   // fichier dès que `web.favicon` le déclare. Celui du site fait l'affaire.
   ['pwa/favicon-48.png', 'favicon.png'],
