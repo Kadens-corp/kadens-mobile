@@ -5,7 +5,7 @@
   "buildCmd": "node .design-sync/build/build.mjs",
   "entry": "dist/design-system/index.js",
   "cssEntry": "styles.css",
-  "guidelinesGlob": ["design-system.md", "site-icons.md"],
+  "guidelinesGlob": ["design-system.md", "logos.md", "site-icons.md"],
   "provider": {
     "component": "SafeAreaProvider",
     "props": {

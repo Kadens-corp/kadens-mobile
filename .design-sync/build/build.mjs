@@ -32,8 +32,9 @@ const { build, transformSync } = createRequire(join(root, '.ds-sync/package.json
 
 const tokensCss = join(web, 'assets/styles/tokens.css');
 const guide = join(web, 'docs/design-system.md');
+const logos = join(web, 'docs/logos.md');
 const siteCss = ['base.css', 'components.css'].map((file) => join(web, 'assets/styles', file));
-for (const file of [tokensCss, guide, ...siteCss]) {
+for (const file of [tokensCss, guide, logos, ...siteCss]) {
   if (!existsSync(file)) {
     throw new Error(`${file} introuvable : donner le dépôt web avec --web=<chemin>`);
   }
@@ -220,6 +221,7 @@ writeFileSync(
     .join('\n')}\n`,
 );
 cpSync(guide, join(out, 'design-system.md'));
+cpSync(logos, join(out, 'logos.md'));
 
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 writeFileSync(

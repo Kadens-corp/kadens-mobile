@@ -4,7 +4,7 @@ Lire avant toute resynchro. La cible est dans `artifact.json`.
 
 ## Le montage
 
-- **Deux dépôts.** Les composants viennent d'ici ; du dépôt web voisin viennent `tokens.css`, `base.css`, `components.css`, les SVG figés, le logo 48 px et `docs/design-system.md`, copiés au build depuis `../kadens` (autre chemin : `--web=<chemin>`). Le build échoue s'il ne les trouve pas.
+- **Deux dépôts.** Les composants viennent d'ici ; du dépôt web voisin viennent `tokens.css`, `base.css`, `components.css`, les SVG figés, le logo 48 px, `docs/design-system.md` et `docs/logos.md`, copiés au build depuis `../kadens` (autre chemin : `--web=<chemin>`). Le build échoue s'il ne les trouve pas.
 - **L'app n'a pas de build de librairie.** `build/build.mjs` fabrique `dist/design-system/` (ignoré par git) : JS par esbuild + react-native-web, types par `tsc`, polices, CSS. Ce dossier a son propre `package.json` nommé `kadens-mobile` : le convertisseur s'y arrête et ne ramasse ni `docs/` ni `src/`.
 - **esbuild vient de `.ds-sync/node_modules`** : installer les dépendances de la synchro avant `buildCmd`.
 - **Bouchons** : `@/db` (SQLite) devient `<html data-theme>`, `expo-font` devient du CSS (son code web importe `node:async_hooks`), `react-native-reanimated` devient vide (facultatif pour Gesture Handler, 650 Ko). Un composant de `src/components` qui utiliserait Reanimated demanderait de retirer ce dernier.
@@ -31,6 +31,7 @@ Lire avant toute resynchro. La cible est dans `artifact.json`.
 
 ## Risques à la resynchro
 
+- Le groupe d'images « Logos » (les SVG de `../kadens/docs/logos/`) a été ajouté à la main dans l'artifact, le build ne le produit pas. Si une resynchro le retire, le remettre ; les tracés restent dans `guidelines/logos.md`.
 - `previews/Site.tsx` est une copie du balisage Twig : un template qui change ne la met pas à jour. Les règles de `body` et `a` d'`app.css` sont recopiées dans `build.mjs`.
 - La synchro lit `../kadens` sur la branche en cours (première synchro : `preprod`), pas la production.
 - `dtsPropsFor` est écrit à la main : à relire si les props des composants listés ci-dessus ou l'enum `TargetArea` changent.

@@ -153,4 +153,5 @@ const { Site, SiteIcon } = window.Kadens;
 - `components/Site/README.md` : le balisage réel des motifs du site, à recopier.
 - `components/<Name>/README.md` et `components/index.d.ts` : les composants mobiles.
 - `guidelines/design-system.md` : l'identité et chaque motif du site, en détail. Ses classes `.kd-*` ne valent que pour le site.
+- `guidelines/logos.md` : les logos du site, de Live, de Watch et de Plan, avec leurs tracés SVG, leurs couleurs et la taille de la lettre. À lire avant de poser un logo ; ne jamais en redessiner un.
 - `components/bundle.css` : toutes les classes. `tokens.json` et `tokens.css` : les valeurs.
