@@ -20,6 +20,12 @@ la version taguée et s'en sert comme description de la GitHub Release. Un tag
   derniers jours changent donc aussi pour les séances déjà faites, comme sur le
   site. La première synchronisation après la mise à jour redescend toute la
   bibliothèque.
+- **Le K a la même taille sur tous les logos Kadens.** Il est un peu plus petit sur
+  l'icône, où il touchait le bord d'un masque rond.
+
+### Corrigé
+
+- Android ne rogne plus les coins du K sur l'écran de démarrage.
 
 ## [1.10.0] - 2026-12-23
 
